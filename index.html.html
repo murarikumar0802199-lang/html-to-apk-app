@@ -1,0 +1,2762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1E293B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Attendance Planner &amp; Life Finance Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #F1F5F9;
+      --bg-shell: #F8FAFC;
+      --surface: #FFFFFF;
+      --border: #E2E8F0;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+
+      /* Exact consistent category colors */
+      --c-all: #1E293B;
+      --c-vacation: #2563EB;
+      --c-vacation-soft: #DBEAFE;
+      --c-sick: #DC2626;
+      --c-sick-soft: #FEE2E2;
+      --c-emergency: #D97706;
+      --c-emergency-soft: #FEF3C7;
+      --c-holiday: #DC2626;
+      --c-holiday-soft: #FFF1F2;
+      --c-overtime: #16A34A;
+      --c-overtime-soft: #DCFCE7;
+      --c-tardy: #64748B;
+      --c-tardy-soft: #E2E8F0;
+      --c-workplace: #4F46E5;
+      --c-notes: #0D9488;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+
+    /* Mobile-first app shell centered on desktop */
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg-shell);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar refinement */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Header gradient */
+    .header-grad {
+      background: linear-gradient(135deg, #0F172A 0%, #1E293B 55%, #334155 100%);
+    }
+
+    /* Right-side vertical filter tabs on Yearly Overview */
+    .vtab-strip {
+      width: 28px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 2px 0;
+    }
+    .vtab-btn {
+      flex: 1;
+      min-height: 54px;
+      border-radius: 8px 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, width 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+      border: 1.5px solid transparent;
+      padding: 4px 2px;
+      user-select: none;
+    }
+    .vtab-btn span {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      line-height: 1;
+    }
+    .vtab-btn.active {
+      box-shadow: -3px 2px 10px rgba(15, 23, 42, 0.22);
+      transform: translateX(-2px);
+      z-index: 2;
+    }
+    .vtab-btn:not(.active) {
+      opacity: 0.78;
+    }
+    .vtab-btn:not(.active):hover {
+      opacity: 1;
+    }
+
+    /* Mini calendar cells inside Yearly 3x4 grid */
+    .mini-day {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 7.5px;
+      font-weight: 600;
+      border-radius: 2px;
+      position: relative;
+      line-height: 1;
+      overflow: hidden;
+    }
+    .mini-day.dimmed {
+      opacity: 0.2;
+    }
+
+    /* Full Monthly calendar date cells */
+    .month-cell {
+      min-height: 60px;
+      border-radius: 10px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.12s ease;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .month-cell:active {
+      transform: scale(0.95);
+    }
+    .month-cell.weekend-col {
+      background: #F8FAFC;
+    }
+    .month-cell.is-today {
+      box-shadow: 0 0 0 2px #0F172A;
+    }
+    .month-cell.holiday-full {
+      border: 2.5px solid #DC2626 !important;
+      background: #FFF1F2;
+    }
+    .month-cell.holiday-half {
+      border-left: 3px solid #DC2626 !important;
+      border-top: 2.5px solid #DC2626 !important;
+      border-bottom: 2.5px solid #DC2626 !important;
+      border-right: 1px solid #E2E8F0 !important;
+      background: linear-gradient(90deg, #FEE2E2 50%, #FFFFFF 50%);
+    }
+
+    /* Half-day diagonal/vertical split fills */
+    .fill-vacation-full { background: #2563EB !important; color: #FFFFFF !important; border-color: #1D4ED8 !important; }
+    .fill-vacation-half { background: linear-gradient(90deg, #2563EB 50%, #FFFFFF 50%) !important; border-color: #93C5FD !important; }
+    .fill-sick-full { background: #DC2626 !important; color: #FFFFFF !important; border-color: #B91C1C !important; }
+    .fill-sick-half { background: linear-gradient(90deg, #DC2626 50%, #FFFFFF 50%) !important; border-color: #FCA5A5 !important; }
+    .fill-emergency-full { background: #D97706 !important; color: #FFFFFF !important; border-color: #B45309 !important; }
+    .fill-emergency-half { background: linear-gradient(90deg, #D97706 50%, #FFFFFF 50%) !important; border-color: #FCD34D !important; }
+
+    /* Half-day text readability pill */
+    .day-num-half {
+      background: rgba(255, 255, 255, 0.92);
+      color: #0F172A;
+      border-radius: 999px;
+      padding: 1px 5px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+      font-weight: 700;
+    }
+
+    /* Corner triangles for Overtime (bottom-right, green) and Tardy (top-left, grey) */
+    .tri-overtime {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+    }
+    .tri-overtime::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 0 28px 28px;
+      border-color: transparent transparent #16A34A transparent;
+    }
+    .tri-overtime span {
+      position: absolute;
+      right: 2px;
+      bottom: 1px;
+      font-size: 8.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1;
+      z-index: 1;
+    }
+
+    .tri-tardy {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 28px;
+      height: 28px;
+      pointer-events: none;
+    }
+    .tri-tardy::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 28px 28px 0 0;
+      border-color: #64748B transparent transparent transparent;
+    }
+    .tri-tardy span {
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      font-size: 8px;
+      font-weight: 800;
+      color: #FFFFFF;
+      line-height: 1;
+      z-index: 1;
+    }
+
+    /* Bottom 2x4 Action Button Grid */
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 8px 4px;
+      border-radius: 12px;
+      border: 1.5px solid #E2E8F0;
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      min-height: 54px;
+      text-align: center;
+    }
+    .action-btn:active { transform: scale(0.95); }
+    .action-btn .lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .action-btn.selected {
+      box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.85), 0 4px 10px rgba(15, 23, 42, 0.12);
+      transform: translateY(-1px);
+    }
+
+    /* Modal backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    @media (min-width: 520px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+      .modal-sheet {
+        border-radius: 20px !important;
+      }
+    }
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      background: #FFFFFF;
+      border-radius: 20px 20px 0 0;
+      overflow-y: auto;
+      box-shadow: 0 -10px 40px rgba(15, 23, 42, 0.25);
+      animation: slideUp 0.18s ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Toast */
+    .toast-box {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      z-index: 90;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast-box.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+
+    /* Optional reserved Ad Slot */
+    .ad-slot-bar {
+      background: #F1F5F9;
+      border-top: 1px dashed #CBD5E1;
+      padding: 6px 12px;
+      text-align: center;
+      font-size: 10px;
+      color: #64748B;
+      letter-spacing: 0.03em;
+    }
+
+    /* Fixed chart heights */
+    .chart-wrap {
+      position: relative;
+      height: 210px;
+      width: 100%;
+    }
+    .chart-wrap-donut {
+      position: relative;
+      height: 205px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app">
+    <!-- Top App Bar (shared, adapts cleanly per screen) -->
+    <header class="header-grad text-white sticky top-0 z-30 shadow-sm">
+      <div class="flex items-center justify-between px-3 py-2.5">
+        <!-- Left: Year Switcher / Brand -->
+        <div class="flex items-center gap-1.5 min-w-0">
+          <button id="btn-prev-year" type="button" class="p-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition" aria-label="Previous Year">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <div class="flex flex-col leading-tight">
+            <span id="header-year" class="text-lg font-extrabold tracking-tight">2026</span>
+            <span id="header-subtitle" class="text-[10px] text-slate-300 font-medium truncate">Murari's Planner</span>
+          </div>
+          <button id="btn-next-year" type="button" class="p-1.5 rounded-lg hover:bg-white/10 active:scale-95 transition" aria-label="Next Year">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Right: Report Icon, Google Sign-In/Backup Icon, More Menu (⋮) -->
+        <div class="flex items-center gap-1">
+          <button id="btn-open-report" type="button" title="Reports & Custom Date-Range Summary" class="p-2 rounded-lg hover:bg-white/10 active:scale-95 transition flex items-center gap-1" aria-label="Open Reports">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-300"></i>
+          </button>
+          <button id="btn-open-auth" type="button" title="Google Sign-In & Cloud Backup" class="relative p-2 rounded-lg hover:bg-white/10 active:scale-95 transition" aria-label="Google Sign-In and Backup">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/>
+            </svg>
+            <span id="auth-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-slate-900"></span>
+          </button>
+          <button id="btn-open-more" type="button" title="More options" class="p-2 rounded-lg hover:bg-white/10 active:scale-95 transition" aria-label="More options">
+            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Viewport -->
+    <main class="flex-1 overflow-y-auto pb-24" id="main-content">
+
+      <!-- ============ SCREEN 1: YEARLY OVERVIEW ============ -->
+      <section id="screen-year" class="px-2 pt-2 pb-4">
+        <!-- Active Filter Summary Bar -->
+        <div class="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-3 py-2 mb-2 shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="year-filter-dot" class="w-2.5 h-2.5 rounded-full bg-slate-900 shrink-0"></span>
+            <span id="year-filter-label" class="text-xs font-bold text-slate-800 truncate">ALL Entries</span>
+          </div>
+          <span id="year-filter-stat" class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">0 marks</span>
+        </div>
+
+        <!-- Body: 3x4 Month Grid + Right Vertical Filter Tabs -->
+        <div class="flex items-stretch gap-1.5">
+          <div id="year-months-grid" class="flex-1 grid grid-cols-3 gap-1.5 min-w-0"></div>
+          <aside class="vtab-strip" id="year-filter-tabs" aria-label="Category filter tabs"></aside>
+        </div>
+
+        <!-- Quick Legend Strip -->
+        <div class="mt-3 bg-white border border-slate-200 rounded-xl p-2.5 flex flex-wrap gap-x-3 gap-y-1.5 justify-center text-[10px] font-semibold text-slate-600 shadow-sm">
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-blue-600 inline-block"></i>Vacation</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-red-600 inline-block"></i>Sick</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-600 inline-block"></i>Emergency</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm border-2 border-red-600 inline-block bg-rose-50"></i>Holiday</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-green-600 inline-block"></i>Overtime</span>
+          <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-slate-500 inline-block"></i>Tardy</span>
+        </div>
+      </section>
+
+      <!-- ============ SCREEN 2: MONTHLY CALENDAR ============ -->
+      <section id="screen-month" class="hidden px-2.5 pt-2 pb-4">
+        <!-- Large Month Header Banner -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 mb-2.5 shadow-sm flex items-center justify-between">
+          <div class="flex items-center gap-2 min-w-0">
+            <button id="btn-month-prev" type="button" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition" aria-label="Previous Month">
+              <i data-lucide="chevron-left" class="w-4 h-4 text-slate-700"></i>
+            </button>
+            <div class="leading-tight">
+              <h1 id="month-banner-title" class="text-2xl font-extrabold text-slate-900 tracking-tight">Dec</h1>
+              <p id="month-banner-sub" class="text-[11px] font-semibold text-slate-500">2026 · Tap a date to edit</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-month-today" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 transition">Today</button>
+            <button id="btn-month-next" type="button" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition" aria-label="Next Month">
+              <i data-lucide="chevron-right" class="w-4 h-4 text-slate-700"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- SUN–SAT Header -->
+        <div class="grid grid-cols-7 gap-1 mb-1 text-center">
+          <div class="text-[10.5px] font-extrabold text-red-600">SUN</div>
+          <div class="text-[10.5px] font-bold text-slate-600">MON</div>
+          <div class="text-[10.5px] font-bold text-slate-600">TUE</div>
+          <div class="text-[10.5px] font-bold text-slate-600">WED</div>
+          <div class="text-[10.5px] font-bold text-slate-600">THU</div>
+          <div class="text-[10.5px] font-bold text-slate-600">FRI</div>
+          <div class="text-[10.5px] font-extrabold text-red-600">SAT</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="month-calendar-grid" class="grid grid-cols-7 gap-1 mb-3"></div>
+
+        <!-- Full-day / Half-day Mode Toggle + Active Tool Pill -->
+        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-2 mb-2 shadow-sm">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tool:</span>
+            <span id="active-tool-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 truncate">Inspect Day</span>
+          </div>
+          <div class="flex items-center bg-slate-100 rounded-lg p-0.5 shrink-0" role="group" aria-label="Duration mode">
+            <button type="button" data-dur="full" class="dur-btn px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-white text-slate-900 shadow-sm transition">Full</button>
+            <button type="button" data-dur="half" class="dur-btn px-2.5 py-1 rounded-md text-[10.5px] font-bold text-slate-500 transition">Half</button>
+          </div>
+        </div>
+
+        <!-- Bottom 2x4 Action Button Grid (zero truncation guaranteed!) -->
+        <div class="grid grid-cols-4 gap-1.5" id="month-action-grid">
+          <button type="button" data-tool="vacation" class="action-btn border-blue-200 bg-blue-50/70 text-blue-700">
+            <i data-lucide="plane" class="w-4 h-4"></i>
+            <span class="lbl">Vacation</span>
+          </button>
+          <button type="button" data-tool="sick" class="action-btn border-red-200 bg-red-50/70 text-red-700">
+            <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+            <span class="lbl">Sick</span>
+          </button>
+          <button type="button" data-tool="emergency" class="action-btn border-amber-200 bg-amber-50/70 text-amber-800">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+            <span class="lbl">Emergency</span>
+          </button>
+          <button type="button" data-tool="holiday" class="action-btn border-red-500 bg-rose-50 text-red-700">
+            <i data-lucide="calendar-heart" class="w-4 h-4"></i>
+            <span class="lbl">Holiday</span>
+          </button>
+          <button type="button" data-tool="overtime" class="action-btn border-green-200 bg-green-50/70 text-green-700">
+            <i data-lucide="clock-arrow-up" class="w-4 h-4"></i>
+            <span class="lbl">Overtime</span>
+          </button>
+          <button type="button" data-tool="tardy" class="action-btn border-slate-300 bg-slate-100 text-slate-700">
+            <i data-lucide="timer" class="w-4 h-4"></i>
+            <span class="lbl">Tardy</span>
+          </button>
+          <button type="button" data-tool="spend" class="action-btn border-emerald-200 bg-emerald-50/70 text-emerald-700">
+            <div class="flex items-center gap-0.5">
+              <i data-lucide="wallet" class="w-3.5 h-3.5"></i>
+              <span class="text-[8px] font-extrabold bg-emerald-600 text-white px-1 rounded">PRO</span>
+            </div>
+            <span class="lbl">Spend</span>
+          </button>
+          <button type="button" data-tool="notes" class="action-btn border-teal-200 bg-teal-50/70 text-teal-700">
+            <div class="flex items-center gap-0.5">
+              <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+              <span class="text-[8px] font-extrabold bg-teal-600 text-white px-1 rounded">PRO</span>
+            </div>
+            <span class="lbl">Notes</span>
+          </button>
+        </div>
+
+        <p class="text-[10.5px] text-center text-slate-500 mt-2">Tap an active button again to return to <strong>Inspect Day</strong> mode.</p>
+      </section>
+
+      <!-- ============ SCREEN 3: FINANCE & LEDGER ============ -->
+      <section id="screen-finance" class="hidden px-3 pt-2.5 pb-4">
+        <!-- Header & Month Filter -->
+        <div class="flex items-center justify-between mb-2.5">
+          <div>
+            <h1 class="text-lg font-extrabold text-slate-900">Money &amp; Ledger</h1>
+            <p class="text-[11px] text-slate-500 font-medium" id="finance-period-label">Showing Dec 2026</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-fin-scope" type="button" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 shadow-sm">Month</button>
+            <button id="btn-add-money" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm active:scale-95 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Finance Summary KPIs -->
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div class="bg-white border border-emerald-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-emerald-700 tracking-wider">Income</div>
+            <div id="fin-sum-income" class="text-lg font-extrabold text-emerald-700 mt-0.5">₹0</div>
+          </div>
+          <div class="bg-white border border-rose-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-rose-700 tracking-wider">Expenses</div>
+            <div id="fin-sum-expense" class="text-lg font-extrabold text-rose-600 mt-0.5">₹0</div>
+          </div>
+          <div class="bg-white border border-blue-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-blue-700 tracking-wider">To Receive (Lent)</div>
+            <div id="fin-sum-lent" class="text-base font-extrabold text-blue-700 mt-0.5">₹0</div>
+            <div class="text-[9.5px] text-slate-500 font-medium">Pending balance</div>
+          </div>
+          <div class="bg-white border border-amber-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-amber-700 tracking-wider">To Pay (Borrowed)</div>
+            <div id="fin-sum-borrowed" class="text-base font-extrabold text-amber-700 mt-0.5">₹0</div>
+            <div class="text-[9.5px] text-slate-500 font-medium">Pending balance</div>
+          </div>
+        </div>
+
+        <!-- Sub-tabs: Transactions vs Lending/Borrowing -->
+        <div class="grid grid-cols-2 bg-slate-200/80 p-1 rounded-xl mb-3">
+          <button type="button" data-fintab="tx" class="fin-tab-btn py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">Income &amp; Spend</button>
+          <button type="button" data-fintab="ledger" class="fin-tab-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 transition">Lend &amp; Borrow</button>
+        </div>
+
+        <!-- Transactions List -->
+        <div id="finance-tx-list" class="space-y-2"></div>
+
+        <!-- Lending / Borrowing Ledger List -->
+        <div id="finance-ledger-list" class="hidden space-y-2"></div>
+      </section>
+
+      <!-- ============ SCREEN 4: ANALYTICS & GRAPHS ============ -->
+      <section id="screen-analytics" class="hidden px-3 pt-2.5 pb-4 space-y-3">
+        <!-- Period Selector -->
+        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
+          <div class="flex items-center bg-slate-100 rounded-xl p-0.5 flex-1" role="group" aria-label="Analytics range">
+            <button type="button" data-an="month" class="an-mode-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-sm transition">Monthly</button>
+            <button type="button" data-an="year" class="an-mode-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 transition">Yearly</button>
+            <button type="button" data-an="custom" class="an-mode-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 transition">Custom</button>
+          </div>
+        </div>
+
+        <!-- Custom Range Picker (visible only when Custom selected) -->
+        <div id="an-custom-range" class="hidden bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Start Date</label>
+            <input id="an-start" type="date" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">End Date</label>
+            <input id="an-end" type="date" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+          </div>
+        </div>
+
+        <p id="an-range-subtitle" class="text-[11px] font-semibold text-slate-500 px-1">Showing analytics for Dec 2026</p>
+
+        <!-- Top KPI Summary Cards -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white border border-green-200 rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-bold uppercase tracking-wider text-green-700">Overtime</span>
+              <i data-lucide="clock-arrow-up" class="w-4 h-4 text-green-600"></i>
+            </div>
+            <div id="kpi-overtime" class="text-2xl font-extrabold text-green-700 mt-1">0h</div>
+            <div id="kpi-overtime-sub" class="text-[10px] text-slate-500 font-medium">0 logged days</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-bold uppercase tracking-wider text-slate-600">Tardy</span>
+              <i data-lucide="timer" class="w-4 h-4 text-slate-500"></i>
+            </div>
+            <div id="kpi-tardy" class="text-2xl font-extrabold text-slate-800 mt-1">0m</div>
+            <div id="kpi-tardy-sub" class="text-[10px] text-slate-500 font-medium">0 late days</div>
+          </div>
+          <div class="bg-white border border-blue-200 rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-bold uppercase tracking-wider text-blue-700">Leaves Used</span>
+              <i data-lucide="calendar-x" class="w-4 h-4 text-blue-600"></i>
+            </div>
+            <div id="kpi-leaves" class="text-2xl font-extrabold text-blue-700 mt-1">0d</div>
+            <div id="kpi-workdays-sub" class="text-[10px] text-slate-500 font-medium">0 work days</div>
+          </div>
+          <div class="bg-white border border-indigo-200 rounded-2xl p-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-[10.5px] font-bold uppercase tracking-wider text-indigo-700">Net Cash</span>
+              <i data-lucide="wallet" class="w-4 h-4 text-indigo-600"></i>
+            </div>
+            <div id="kpi-netcash" class="text-xl font-extrabold text-indigo-700 mt-1 truncate">₹0</div>
+            <div id="kpi-netcash-sub" class="text-[10px] text-slate-500 font-medium">Income − Spend</div>
+          </div>
+        </div>
+
+        <!-- Card 1: Leaves & Attendance Bar Chart -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-extrabold text-slate-900">Leaves &amp; Attendance</h2>
+            <span class="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Days</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-leaves"></canvas>
+          </div>
+        </div>
+
+        <!-- Card 2: Workplace (PRO) Donut Chart -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-sm font-extrabold text-slate-900">Workplace</h2>
+              <span class="text-[9px] font-extrabold bg-indigo-600 text-white px-1.5 py-0.5 rounded">PRO</span>
+            </div>
+            <span id="workplace-total-badge" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">0 logs</span>
+          </div>
+          <div id="workplace-empty" class="hidden text-center py-8 text-xs text-slate-400 font-medium">No workplace tags logged in this range.</div>
+          <div id="workplace-chart-box" class="chart-wrap-donut">
+            <canvas id="chart-workplace"></canvas>
+          </div>
+        </div>
+
+        <!-- Card 3: NEW Income & Spend Chart -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-extrabold text-slate-900">Income &amp; Spend</h2>
+            <span id="income-chart-badge" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Live</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart-finance"></canvas>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 mt-3 pt-2.5 border-t border-slate-100 text-center">
+            <div>
+              <div class="text-[9.5px] font-bold text-slate-400 uppercase">Income</div>
+              <div id="an-fin-in" class="text-xs font-extrabold text-emerald-700">₹0</div>
+            </div>
+            <div>
+              <div class="text-[9.5px] font-bold text-slate-400 uppercase">Spent</div>
+              <div id="an-fin-out" class="text-xs font-extrabold text-rose-600">₹0</div>
+            </div>
+            <div>
+              <div class="text-[9.5px] font-bold text-slate-400 uppercase">Lent Pend.</div>
+              <div id="an-fin-lent" class="text-xs font-extrabold text-blue-700">₹0</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DEDICATED PAGE: DAY SPEND & LEDGER ============ -->
+      <section id="screen-day-spend" class="hidden px-3 pt-2.5 pb-6 space-y-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between gap-2">
+          <button type="button" id="btn-spend-back" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 flex items-center gap-1 active:scale-95 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+          </button>
+          <div class="text-center min-w-0 flex-1">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">PRO Spend &amp; Ledger</div>
+            <div id="spend-page-date-label" class="text-sm font-extrabold text-slate-900 truncate">24 Dec 2026</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="btn-spend-prev-day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" aria-label="Previous Day">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5 text-slate-700"></i>
+            </button>
+            <button type="button" id="btn-spend-next-day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" aria-label="Next Day">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-700"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Day Totals KPI Grid -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white border border-emerald-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-emerald-700">Income</div>
+            <div id="ds-kpi-income" class="text-lg font-extrabold text-emerald-700">₹0</div>
+          </div>
+          <div class="bg-white border border-rose-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-rose-700">Spent</div>
+            <div id="ds-kpi-expense" class="text-lg font-extrabold text-rose-600">₹0</div>
+          </div>
+          <div class="bg-white border border-blue-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-blue-700">Lent (Given)</div>
+            <div id="ds-kpi-lent" class="text-base font-extrabold text-blue-700">₹0</div>
+          </div>
+          <div class="bg-white border border-amber-200 rounded-xl p-2.5 shadow-sm">
+            <div class="text-[10px] font-bold uppercase text-amber-700">Borrowed (Taken)</div>
+            <div id="ds-kpi-borrowed" class="text-base font-extrabold text-amber-700">₹0</div>
+          </div>
+        </div>
+
+        <!-- Inline Quick Add Form for this Day -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold text-slate-900">Add Transaction for This Day</h2>
+            <span id="ds-net-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Net: ₹0</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-dskind="expense" class="dskind-btn py-1.5 rounded-lg text-[10.5px] font-bold bg-rose-600 text-white transition">Expense</button>
+            <button type="button" data-dskind="income" class="dskind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600 transition">Income</button>
+            <button type="button" data-dskind="lent" class="dskind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600 transition">Lent</button>
+            <button type="button" data-dskind="borrowed" class="dskind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600 transition">Borrowed</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Amount</label>
+              <input id="ds-amount" type="number" min="1" step="any" placeholder="e.g. 500" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+            <div id="ds-cat-wrap">
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Category</label>
+              <select id="ds-category" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-xs font-bold bg-white"></select>
+            </div>
+            <div id="ds-person-wrap" class="hidden">
+              <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Person Name</label>
+              <input id="ds-person" type="text" placeholder="e.g. Rahul" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Note / Details</label>
+            <input id="ds-note" type="text" placeholder="Kis se / kis kaam ke liye..." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          </div>
+          <button type="button" id="btn-ds-save" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold active:scale-[0.98] transition shadow-sm">Save Entry</button>
+        </div>
+
+        <!-- Complete Day Transactions & Lending List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-xs font-extrabold text-slate-800">All Entries on This Day</h3>
+            <span id="ds-count-badge" class="text-[10px] font-bold text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full">0 items</span>
+          </div>
+          <div id="ds-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- ============ DEDICATED PAGE: DAY NOTES ============ -->
+      <section id="screen-day-notes" class="hidden px-3 pt-2.5 pb-6 space-y-3">
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm flex items-center justify-between gap-2">
+          <button type="button" id="btn-notes-back" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 flex items-center gap-1 active:scale-95 transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+          </button>
+          <div class="text-center min-w-0 flex-1">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">PRO Daily Notes</div>
+            <div id="notes-page-date-label" class="text-sm font-extrabold text-slate-900 truncate">24 Dec 2026</div>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="btn-notes-prev-day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" aria-label="Previous Day">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5 text-slate-700"></i>
+            </button>
+            <button type="button" id="btn-notes-next-day" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200" aria-label="Next Day">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-slate-700"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Note Composer Card -->
+        <div class="bg-white border border-teal-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 id="dn-form-title" class="text-xs font-extrabold text-teal-800">Write a Note for This Date</h2>
+            <span id="dn-editing-pill" class="hidden text-[9.5px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Editing</span>
+          </div>
+          <input id="dn-title" type="text" placeholder="Title (optional, e.g. Work task, Meeting, Reminder)" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          <textarea id="dn-text" rows="5" placeholder="Write your full notes, tasks, or daily summary here..." class="w-full border border-slate-300 rounded-xl p-3 text-xs font-medium leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btn-dn-clear" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">Clear</button>
+            <button type="button" id="btn-dn-save" class="py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold active:scale-[0.98] transition shadow-sm">Save Note</button>
+          </div>
+        </div>
+
+        <!-- Saved Notes List for This Date -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h3 class="text-xs font-extrabold text-slate-800">Saved Notes</h3>
+            <span id="dn-count-badge" class="text-[10px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-full">0 notes</span>
+          </div>
+          <div id="dn-list" class="space-y-2"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation + Optional Reserved Ad Slot -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-40">
+      <!-- Isolated Optional Ad Banner Slot (hidden by default) -->
+      <div id="ad-slot-container" class="hidden ad-slot-bar">
+        <span>Reserved Ad Banner Slot · [AdMob / AdSense Unit ID]</span>
+      </div>
+      <nav class="bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]">
+        <button type="button" data-screen="year" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-900 bg-slate-100 font-bold transition">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i>
+          <span class="text-[10px] mt-0.5">Year</span>
+        </button>
+        <button type="button" data-screen="month" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-semibold transition">
+          <i data-lucide="calendar-days" class="w-4 h-4"></i>
+          <span class="text-[10px] mt-0.5">Month</span>
+        </button>
+        <button type="button" data-screen="finance" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-semibold transition">
+          <i data-lucide="indian-rupee" class="w-4 h-4"></i>
+          <span class="text-[10px] mt-0.5">Finance</span>
+        </button>
+        <button type="button" data-screen="analytics" class="nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-semibold transition">
+          <i data-lucide="pie-chart" class="w-4 h-4"></i>
+          <span class="text-[10px] mt-0.5">Graphs</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-box"></div>
+
+  <!-- Dynamic Modal Container -->
+  <div id="modal-root" class="hidden"></div>
+
+  <script>
+    /* =====================================================================
+       CENTRAL CONFIGURATION (Update keys here when deploying to production)
+       ===================================================================== */
+    const APP_CONFIG = {
+      APP_NAME: 'Attendance Planner & Life Tracker',
+      DEFAULT_USER: 'Murari',
+      CURRENCY_CODE: 'INR',
+      CURRENCY_SYMBOL: '₹',
+      GOOGLE_OAUTH_CLIENT_ID: '[Google OAuth Client ID]',
+      FIREBASE_CONFIG: null, // Paste Firebase config object for live cloud sync
+      ADS_ENABLED: false, // Set true to display bottom ad slot
+      AD_UNIT_ID: '[Ad Network / AdMob / AdSense Unit ID]',
+      STORAGE_KEY: 'murari_attendance_planner_v2'
+    };
+
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const MONTHS_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const WORKPLACES = ['Office', 'Home', 'Co-work', 'Field', 'Trip'];
+    const WORKPLACE_COLORS = {
+      Office: '#4F46E5',
+      Home: '#0D9488',
+      'Co-work': '#0284C7',
+      Field: '#D97706',
+      Trip: '#DB2777'
+    };
+    const FILTER_TABS = [
+      { key: 'all', label: 'ALL', bg: '#1E293B', fg: '#FFFFFF', border: '#0F172A' },
+      { key: 'vacation', label: 'Vacation', bg: '#2563EB', fg: '#FFFFFF', border: '#1D4ED8' },
+      { key: 'sick', label: 'Sick', bg: '#DC2626', fg: '#FFFFFF', border: '#B91C1C' },
+      { key: 'emergency', label: 'Emergency', bg: '#D97706', fg: '#FFFFFF', border: '#B45309' },
+      { key: 'overtime', label: 'Overtime', bg: '#16A34A', fg: '#FFFFFF', border: '#15803D' },
+      { key: 'tardy', label: 'Tardy', bg: '#64748B', fg: '#FFFFFF', border: '#475569' },
+      { key: 'holiday', label: 'Holiday', bg: '#FFF1F2', fg: '#DC2626', border: '#DC2626' }
+    ];
+    const TX_CATEGORIES = {
+      income: ['Salary', 'Freelance', 'Bonus', 'Refund', 'Other Income'],
+      expense: ['Food', 'Transport', 'Bills', 'Shopping', 'Health', 'Work', 'Other Expense']
+    };
+
+    /* =====================================================================
+       STATE & PERSISTENCE (Local-First Auto-Save)
+       ===================================================================== */
+    const TODAY = new Date();
+    const defaultYear = 2026;
+    const defaultMonth = 11; // December (0-indexed)
+
+    function createSeedData() {
+      return {
+        settings: {
+          userName: APP_CONFIG.DEFAULT_USER,
+          userEmail: '',
+          currency: APP_CONFIG.CURRENCY_SYMBOL,
+          adPreview: APP_CONFIG.ADS_ENABLED,
+          lastBackupAt: null
+        },
+        attendance: {
+          '2026-01-01': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'New Year Day' },
+          '2026-01-26': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Republic Day' },
+          '2026-02-14': { status: 'vacation', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Family trip' },
+          '2026-03-04': { status: 'sick', duration: 'half', overtime: 0, tardy: 0, workplace: 'Home', note: 'Afternoon fever' },
+          '2026-03-19': { status: null, duration: 'full', overtime: 4, tardy: 0, workplace: 'Office', note: 'Batch deadline' },
+          '2026-04-03': { status: 'vacation', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Spring break' },
+          '2026-04-14': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Regional holiday' },
+          '2026-04-21': { status: null, duration: 'full', overtime: 5, tardy: 10, workplace: 'Office', note: 'Late shift' },
+          '2026-06-12': { status: 'emergency', duration: 'half', overtime: 0, tardy: 0, workplace: 'Field', note: 'Urgent home repair' },
+          '2026-08-15': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Independence Day' },
+          '2026-09-10': { status: null, duration: 'full', overtime: 6, tardy: 0, workplace: 'Co-work', note: 'Client sprint' },
+          '2026-10-02': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Gandhi Jayanti' },
+          '2026-11-08': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Festival holiday' },
+          // Rich December 2026 showcase matching every visual rule
+          '2026-12-01': { status: null, duration: 'full', overtime: 0, tardy: 0, workplace: 'Office', note: 'Monthly planning' },
+          '2026-12-02': { status: null, duration: 'full', overtime: 3.5, tardy: 0, workplace: 'Office', note: 'Urgent delivery' },
+          '2026-12-03': { status: 'vacation', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Personal leave' },
+          '2026-12-04': { status: 'vacation', duration: 'half', overtime: 0, tardy: 0, workplace: 'Home', note: 'Half-day morning leave' },
+          '2026-12-07': { status: null, duration: 'full', overtime: 0, tardy: 10, workplace: 'Office', note: 'Traffic delay' },
+          '2026-12-08': { status: 'sick', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Rest day' },
+          '2026-12-09': { status: null, duration: 'full', overtime: 5, tardy: 0, workplace: 'Office', note: 'Extended production' },
+          '2026-12-10': { status: null, duration: 'full', overtime: 0, tardy: 0, workplace: 'Home', note: 'Remote work' },
+          '2026-12-11': { status: 'emergency', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Family urgent work' },
+          '2026-12-14': { status: null, duration: 'full', overtime: 4, tardy: 0, workplace: 'Field', note: 'Site inspection' },
+          '2026-12-15': { status: null, duration: 'full', overtime: 0, tardy: 0, workplace: 'Co-work', note: 'Partner meeting' },
+          '2026-12-16': { status: null, duration: 'full', overtime: 2.5, tardy: 0, workplace: 'Trip', note: 'Outstation visit' },
+          '2026-12-18': { status: 'holiday', duration: 'half', overtime: 0, tardy: 0, workplace: 'Home', note: 'Half-day eve' },
+          '2026-12-21': { status: null, duration: 'full', overtime: 6.5, tardy: 0, workplace: 'Office', note: 'Year-end close' },
+          '2026-12-25': { status: 'holiday', duration: 'full', overtime: 0, tardy: 0, workplace: null, note: 'Christmas Day' }
+        },
+        transactions: [
+          { id: 't1', type: 'income', amount: 32000, date: '2026-12-01', category: 'Salary', note: 'Monthly salary' },
+          { id: 't2', type: 'income', amount: 6500, date: '2026-12-10', category: 'Freelance', note: 'Weekend design job' },
+          { id: 't3', type: 'expense', amount: 4200, date: '2026-12-03', category: 'Bills', note: 'Electricity & Wi-Fi' },
+          { id: 't4', type: 'expense', amount: 1850, date: '2026-12-07', category: 'Food', note: 'Groceries' },
+          { id: 't5', type: 'expense', amount: 950, date: '2026-12-12', category: 'Transport', note: 'Fuel & metro' },
+          { id: 't6', type: 'expense', amount: 2100, date: '2026-12-16', category: 'Shopping', note: 'Winter jacket' },
+          { id: 't7', type: 'income', amount: 30000, date: '2026-11-01', category: 'Salary', note: 'Nov salary' },
+          { id: 't8', type: 'expense', amount: 14500, date: '2026-11-15', category: 'Bills', note: 'Monthly bills' },
+          { id: 't9', type: 'income', amount: 30000, date: '2026-10-01', category: 'Salary', note: 'Oct salary' },
+          { id: 't10', type: 'expense', amount: 19200, date: '2026-10-20', category: 'Shopping', note: 'Festival expenses' }
+        ],
+        ledger: [
+          { id: 'l1', direction: 'lent', person: 'Rahul Verma', amount: 3500, date: '2026-12-05', note: 'Cash help', status: 'pending' },
+          { id: 'l2', direction: 'lent', person: 'Amit Sharma', amount: 1200, date: '2026-11-22', note: 'Fuel split', status: 'settled' },
+          { id: 'l3', direction: 'borrowed', person: 'Suresh Kumar', amount: 2000, date: '2026-12-09', note: 'Tool repair', status: 'pending' }
+        ],
+        dailyNotes: {}
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
+        if (!raw) return createSeedData();
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return createSeedData();
+        return {
+          settings: Object.assign(createSeedData().settings, parsed.settings || {}),
+          attendance: parsed.attendance || {},
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+          ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
+          dailyNotes: (parsed.dailyNotes && typeof parsed.dailyNotes === 'object') ? parsed.dailyNotes : {}
+        };
+      } catch (e) {
+        return createSeedData();
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        // Safe fallback in restricted environments
+      }
+    }
+
+    let data = loadData();
+
+    // UI transient state
+    const ui = {
+      screen: 'year',
+      year: defaultYear,
+      month: defaultMonth,
+      yearFilter: 'all',
+      activeTool: null, // null = inspect day, or 'vacation'|'sick'|'emergency'|'holiday'|'overtime'|'tardy'|'workplace'|'notes'
+      duration: 'full', // 'full' | 'half'
+      financeTab: 'tx', // 'tx' | 'ledger'
+      financeScope: 'month', // 'month' | 'year' | 'all'
+      analyticsMode: 'month', // 'month' | 'year' | 'custom'
+      customStart: '2026-12-01',
+      customEnd: '2026-12-31',
+      selectedDate: '2026-12-24',
+      spendKind: 'expense', // 'expense' | 'income' | 'lent' | 'borrowed'
+      editingNoteId: null
+    };
+
+    // Chart.js instances
+    let leavesChart = null;
+    let workplaceChart = null;
+    let financeChart = null;
+
+    /* =====================================================================
+       UTILITIES
+       ===================================================================== */
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    function dateKey(y, m0, d) { return `${y}-${pad2(m0 + 1)}-${pad2(d)}`; }
+    function daysInMonth(y, m0) { return new Date(y, m0 + 1, 0).getDate(); }
+    function fmtMoney(n) {
+      const sym = data.settings.currency || '₹';
+      const val = Number(n) || 0;
+      const abs = Math.abs(val).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+      return (val < 0 ? '-' : '') + sym + abs;
+    }
+    function fmtNum(n) {
+      const v = Number(n) || 0;
+      return Number.isInteger(v) ? String(v) : v.toFixed(1);
+    }
+    function genId(prefix) { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`; }
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+    function safeCopyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      }
+      return fallbackCopy(text);
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function getRangeDates(mode, y, m0, cStart, cEnd) {
+      if (mode === 'year') return { start: `${y}-01-01`, end: `${y}-12-31`, label: `Full Year ${y}` };
+      if (mode === 'custom' && cStart && cEnd) {
+        const s = cStart <= cEnd ? cStart : cEnd;
+        const e = cStart <= cEnd ? cEnd : cStart;
+        return { start: s, end: e, label: `${s} to ${e}` };
+      }
+      const last = daysInMonth(y, m0);
+      return { start: `${y}-${pad2(m0 + 1)}-01`, end: `${y}-${pad2(m0 + 1)}-${pad2(last)}`, label: `${MONTHS[m0]} ${y}` };
+    }
+
+    /* =====================================================================
+       SINGLE SOURCE OF TRUTH AGGREGATION ENGINE
+       Every View, Report, and Chart calls this exact function!
+       ===================================================================== */
+    function computeMetrics(startKey, endKey) {
+      let vacation = 0, sick = 0, emergency = 0, holiday = 0;
+      let overtimeHours = 0, overtimeDays = 0;
+      let tardyMins = 0, tardyDays = 0;
+      let weekdaysInRange = 0, holidayWorkdaysOff = 0, leaveWorkdaysOff = 0;
+      const workplaces = { Office: 0, Home: 0, 'Co-work': 0, Field: 0, Trip: 0 };
+
+      // Iterate calendar days accurately (guard max 2000 days)
+      const [sy, sm, sd] = startKey.split('-').map(Number);
+      const [ey, em, ed] = endKey.split('-').map(Number);
+      const cur = new Date(sy, sm - 1, sd);
+      const endD = new Date(ey, em - 1, ed);
+      let guard = 0;
+      while (cur <= endD && guard < 2000) {
+        guard++;
+        const k = dateKey(cur.getFullYear(), cur.getMonth(), cur.getDate());
+        const dow = cur.getDay();
+        const isWeekday = dow !== 0 && dow !== 6;
+        if (isWeekday) weekdaysInRange++;
+
+        const rec = data.attendance[k];
+        if (rec) {
+          const weight = rec.duration === 'half' ? 0.5 : 1;
+          if (rec.status === 'vacation') { vacation += weight; if (isWeekday) leaveWorkdaysOff += weight; }
+          if (rec.status === 'sick') { sick += weight; if (isWeekday) leaveWorkdaysOff += weight; }
+          if (rec.status === 'emergency') { emergency += weight; if (isWeekday) leaveWorkdaysOff += weight; }
+          if (rec.status === 'holiday') { holiday += weight; if (isWeekday) holidayWorkdaysOff += weight; }
+          if (rec.overtime > 0) { overtimeHours += Number(rec.overtime); overtimeDays++; }
+          if (rec.tardy > 0) { tardyMins += Number(rec.tardy); tardyDays++; }
+          if (rec.workplace && workplaces.hasOwnProperty(rec.workplace)) workplaces[rec.workplace]++;
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+
+      const totalLeaves = vacation + sick + emergency;
+      const expectedWorkdays = Math.max(0, weekdaysInRange - holidayWorkdaysOff);
+      const workDays = Math.max(0, expectedWorkdays - leaveWorkdaysOff);
+      const attendanceRate = expectedWorkdays > 0 ? Math.min(100, Math.round((workDays / expectedWorkdays) * 100)) : 100;
+
+      // Finance totals inside exact same range
+      let income = 0, expense = 0;
+      const monthlyIncome = new Array(12).fill(0);
+      const monthlyExpense = new Array(12).fill(0);
+      const expenseByCat = {};
+      data.transactions.forEach(t => {
+        if (t.date >= startKey && t.date <= endKey) {
+          const amt = Number(t.amount) || 0;
+          const mIdx = Number(t.date.slice(5, 7)) - 1;
+          if (t.type === 'income') {
+            income += amt;
+            if (mIdx >= 0 && mIdx < 12) monthlyIncome[mIdx] += amt;
+          } else {
+            expense += amt;
+            if (mIdx >= 0 && mIdx < 12) monthlyExpense[mIdx] += amt;
+            expenseByCat[t.category] = (expenseByCat[t.category] || 0) + amt;
+          }
+        }
+      });
+
+      let lentPending = 0, lentSettled = 0, borrowedPending = 0, borrowedSettled = 0;
+      data.ledger.forEach(l => {
+        if (l.date >= startKey && l.date <= endKey) {
+          const amt = Number(l.amount) || 0;
+          if (l.direction === 'lent') {
+            if (l.status === 'pending') lentPending += amt; else lentSettled += amt;
+          } else {
+            if (l.status === 'pending') borrowedPending += amt; else borrowedSettled += amt;
+          }
+        }
+      });
+
+      return {
+        vacation, sick, emergency, holiday, totalLeaves,
+        overtimeHours, overtimeDays, tardyMins, tardyDays,
+        weekdaysInRange, expectedWorkdays, workDays, attendanceRate,
+        workplaces,
+        income, expense, netCash: income - expense,
+        monthlyIncome, monthlyExpense, expenseByCat,
+        lentPending, lentSettled, borrowedPending, borrowedSettled
+      };
+    }
+
+    function getEntry(k) {
+      return data.attendance[k] || { status: null, duration: 'full', overtime: 0, tardy: 0, workplace: null, note: '' };
+    }
+    function setEntry(k, patch) {
+      const next = Object.assign(getEntry(k), patch);
+      const isEmpty = !next.status && (!next.overtime || next.overtime <= 0) && (!next.tardy || next.tardy <= 0) && !next.workplace && !(next.note && next.note.trim());
+      if (isEmpty) delete data.attendance[k];
+      else data.attendance[k] = next;
+      saveData();
+    }
+
+    /* =====================================================================
+       RENDERING: HEADER, NAV, OPTIONAL AD SLOT
+       ===================================================================== */
+    function renderChrome() {
+      document.getElementById('header-year').textContent = ui.year;
+      document.getElementById('header-subtitle').textContent = data.settings.userEmail
+        ? data.settings.userEmail
+        : `${data.settings.userName || 'Murari'}'s Planner`;
+
+      const dot = document.getElementById('auth-status-dot');
+      if (data.settings.userEmail) dot.classList.remove('hidden');
+      else dot.classList.add('hidden');
+
+      const ad = document.getElementById('ad-slot-container');
+      if (data.settings.adPreview) ad.classList.remove('hidden');
+      else ad.classList.add('hidden');
+
+      const navScreen = (ui.screen === 'day-spend' || ui.screen === 'day-notes') ? 'month' : ui.screen;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.screen === navScreen;
+        btn.className = active
+          ? 'nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-900 bg-slate-100 font-bold transition'
+          : 'nav-btn flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 font-semibold transition';
+      });
+
+      ['year', 'month', 'finance', 'analytics', 'day-spend', 'day-notes'].forEach(sc => {
+        const el = document.getElementById(`screen-${sc}`);
+        if (el) el.classList.toggle('hidden', ui.screen !== sc);
+      });
+    }
+
+    /* =====================================================================
+       SCREEN 1: YEARLY OVERVIEW (3x4 Grid + Vertical Filter Tabs)
+       ===================================================================== */
+    function renderYearScreen() {
+      // Right vertical tabs
+      const tabsEl = document.getElementById('year-filter-tabs');
+      tabsEl.innerHTML = FILTER_TABS.map(t => {
+        const isActive = ui.yearFilter === t.key;
+        return `<button type="button" data-yfilter="${t.key}" class="vtab-btn ${isActive ? 'active' : ''}" style="background:${t.bg}; color:${t.fg}; border-color:${t.border};">
+          <span>${t.label}</span>
+        </button>`;
+      }).join('');
+      tabsEl.querySelectorAll('[data-yfilter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ui.yearFilter = btn.dataset.yfilter;
+          renderYearScreen();
+        });
+      });
+
+      // Summary bar
+      const fObj = FILTER_TABS.find(f => f.key === ui.yearFilter) || FILTER_TABS[0];
+      document.getElementById('year-filter-dot').style.background = fObj.key === 'holiday' ? '#DC2626' : fObj.bg;
+      document.getElementById('year-filter-label').textContent = fObj.key === 'all' ? `ALL Entries · ${ui.year}` : `${fObj.label} Only · ${ui.year}`;
+
+      let markCount = 0;
+      const grid = document.getElementById('year-months-grid');
+      const todayKey = dateKey(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate());
+
+      grid.innerHTML = MONTHS.map((mName, mIdx) => {
+        const firstDow = new Date(ui.year, mIdx, 1).getDay();
+        const totalDays = daysInMonth(ui.year, mIdx);
+        let cells = '';
+
+        // Leading blanks
+        for (let b = 0; b < firstDow; b++) {
+          cells += `<div class="mini-day"></div>`;
+        }
+
+        for (let d = 1; d <= totalDays; d++) {
+          const k = dateKey(ui.year, mIdx, d);
+          const rec = data.attendance[k];
+          const dow = new Date(ui.year, mIdx, d).getDay();
+          let style = '';
+          let textColor = (dow === 0 || dow === 6) ? '#DC2626' : '#334155';
+          let matches = false;
+
+          if (rec) {
+            const hasVac = rec.status === 'vacation';
+            const hasSick = rec.status === 'sick';
+            const hasEmer = rec.status === 'emergency';
+            const hasHol = rec.status === 'holiday';
+            const hasOt = rec.overtime > 0;
+            const hasTr = rec.tardy > 0;
+
+            if (ui.yearFilter === 'all') matches = !!(rec.status || hasOt || hasTr);
+            else if (ui.yearFilter === 'vacation') matches = hasVac;
+            else if (ui.yearFilter === 'sick') matches = hasSick;
+            else if (ui.yearFilter === 'emergency') matches = hasEmer;
+            else if (ui.yearFilter === 'holiday') matches = hasHol;
+            else if (ui.yearFilter === 'overtime') matches = hasOt;
+            else if (ui.yearFilter === 'tardy') matches = hasTr;
+
+            if (matches) markCount++;
+
+            if (ui.yearFilter === 'all' || matches) {
+              if (hasVac) {
+                if (rec.duration === 'half') { style += 'background:linear-gradient(90deg,#2563EB 50%,#EFF6FF 50%);'; textColor = '#0F172A'; }
+                else { style += 'background:#2563EB;'; textColor = '#FFFFFF'; }
+              } else if (hasSick) {
+                if (rec.duration === 'half') { style += 'background:linear-gradient(90deg,#DC2626 50%,#FEF2F2 50%);'; textColor = '#0F172A'; }
+                else { style += 'background:#DC2626;'; textColor = '#FFFFFF'; }
+              } else if (hasEmer) {
+                if (rec.duration === 'half') { style += 'background:linear-gradient(90deg,#D97706 50%,#FFFBEB 50%);'; textColor = '#0F172A'; }
+                else { style += 'background:#D97706;'; textColor = '#FFFFFF'; }
+              }
+              if (hasHol) {
+                style += 'border:1.5px solid #DC2626;background:#FFF1F2;';
+                textColor = '#B91C1C';
+              }
+              if (ui.yearFilter === 'overtime' && hasOt) {
+                style += 'background:#16A34A;';
+                textColor = '#FFFFFF';
+              }
+              if (ui.yearFilter === 'tardy' && hasTr) {
+                style += 'background:#64748B;';
+                textColor = '#FFFFFF';
+              }
+            }
+
+            // Corner micro indicators
+            var dotOt = (hasOt && (ui.yearFilter === 'all' || ui.yearFilter === 'overtime'))
+              ? `<span style="position:absolute;right:0;bottom:0;width:5px;height:5px;background:#16A34A;border-radius:1px 0 0 0;"></span>` : '';
+            var dotTr = (hasTr && (ui.yearFilter === 'all' || ui.yearFilter === 'tardy'))
+              ? `<span style="position:absolute;left:0;top:0;width:5px;height:5px;background:#64748B;border-radius:0 0 1px 0;"></span>` : '';
+          } else {
+            var dotOt = '';
+            var dotTr = '';
+          }
+
+          const isToday = k === todayKey;
+          if (isToday && !style.includes('border')) style += 'box-shadow:inset 0 0 0 1px #0F172A;';
+          const dimCls = (ui.yearFilter !== 'all' && !matches) ? 'dimmed' : '';
+
+          cells += `<div class="mini-day ${dimCls}" style="${style}color:${textColor};">${d}${dotOt}${dotTr}</div>`;
+        }
+
+        const isCurrentMonth = ui.year === TODAY.getFullYear() && mIdx === TODAY.getMonth();
+        return `<div data-open-month="${mIdx}" class="bg-white border ${isCurrentMonth ? 'border-slate-900 ring-1 ring-slate-900' : 'border-slate-200'} rounded-xl p-1.5 cursor-pointer hover:border-slate-400 active:scale-[0.98] transition shadow-sm">
+          <div class="flex items-center justify-between mb-1 px-0.5">
+            <span class="text-[11px] font-extrabold text-slate-900">${mName}</span>
+            <span class="text-[8px] font-bold text-slate-400">Open</span>
+          </div>
+          <div class="grid grid-cols-7 gap-[1.5px]">${cells}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('year-filter-stat').textContent = `${markCount} ${markCount === 1 ? 'day' : 'days'}`;
+
+      grid.querySelectorAll('[data-open-month]').forEach(card => {
+        card.addEventListener('click', () => {
+          ui.month = Number(card.dataset.openMonth);
+          ui.screen = 'month';
+          renderAll();
+        });
+      });
+    }
+
+    /* =====================================================================
+       SCREEN 2: MONTHLY CALENDAR + 2x4 ACTION GRID
+       ===================================================================== */
+    function renderMonthScreen() {
+      document.getElementById('month-banner-title').textContent = MONTHS[ui.month];
+      document.getElementById('month-banner-sub').textContent = `${MONTHS_FULL[ui.month]} ${ui.year} · ${ui.activeTool ? 'Tap date to apply' : 'Tap date to inspect'}`;
+
+      // Duration buttons
+      document.querySelectorAll('.dur-btn').forEach(btn => {
+        const active = btn.dataset.dur === ui.duration;
+        btn.className = active
+          ? 'dur-btn px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'dur-btn px-2.5 py-1 rounded-md text-[10.5px] font-bold text-slate-500 transition';
+      });
+
+      // Active tool badge & button highlight
+      const badge = document.getElementById('active-tool-badge');
+      const toolNames = {
+        vacation: 'Vacation', sick: 'Sick', emergency: 'Emergency', holiday: 'Holiday',
+        overtime: 'Overtime (hrs)', tardy: 'Tardy (min)', spend: 'PRO Spend', notes: 'PRO Notes'
+      };
+      badge.textContent = ui.activeTool ? `${toolNames[ui.activeTool]} (${ui.duration})` : 'Inspect Day';
+      document.querySelectorAll('[data-tool]').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.tool === ui.activeTool);
+      });
+
+      // Build grid
+      const firstDow = new Date(ui.year, ui.month, 1).getDay();
+      const totalDays = daysInMonth(ui.year, ui.month);
+      const todayKey = dateKey(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate());
+
+      // Finance lookup for tiny indicator dots
+      const txDates = new Set(data.transactions.map(t => t.date));
+      const ledDates = new Set(data.ledger.map(l => l.date));
+
+      let html = '';
+      for (let b = 0; b < firstDow; b++) {
+        html += `<div class="min-h-[60px] rounded-lg bg-slate-100/60 border border-dashed border-slate-200/70"></div>`;
+      }
+
+      for (let d = 1; d <= totalDays; d++) {
+        const k = dateKey(ui.year, ui.month, d);
+        const dow = new Date(ui.year, ui.month, d).getDay();
+        const isWeekend = dow === 0 || dow === 6;
+        const rec = data.attendance[k];
+        const classes = ['month-cell'];
+        if (isWeekend) classes.push('weekend-col');
+        if (k === todayKey) classes.push('is-today');
+
+        let numClass = `text-sm font-extrabold ${isWeekend ? 'text-red-600' : 'text-slate-800'}`;
+        if (rec && rec.status) {
+          if (rec.status === 'vacation') {
+            classes.push(rec.duration === 'half' ? 'fill-vacation-half' : 'fill-vacation-full');
+            numClass = rec.duration === 'half' ? 'text-xs day-num-half' : 'text-sm font-extrabold text-white';
+          } else if (rec.status === 'sick') {
+            classes.push(rec.duration === 'half' ? 'fill-sick-half' : 'fill-sick-full');
+            numClass = rec.duration === 'half' ? 'text-xs day-num-half' : 'text-sm font-extrabold text-white';
+          } else if (rec.status === 'emergency') {
+            classes.push(rec.duration === 'half' ? 'fill-emergency-half' : 'fill-emergency-full');
+            numClass = rec.duration === 'half' ? 'text-xs day-num-half' : 'text-sm font-extrabold text-white';
+          } else if (rec.status === 'holiday') {
+            classes.push(rec.duration === 'half' ? 'holiday-half' : 'holiday-full');
+            numClass = 'text-sm font-extrabold text-red-700';
+          }
+        }
+
+        const otHtml = (rec && rec.overtime > 0)
+          ? `<div class="tri-overtime"><span>${fmtNum(rec.overtime)}</span></div>` : '';
+        const trHtml = (rec && rec.tardy > 0)
+          ? `<div class="tri-tardy"><span>${Math.round(rec.tardy)}</span></div>` : '';
+
+        // Micro dots for workplace, note, or money entry
+        const metaDots = [];
+        if (rec && rec.workplace) metaDots.push(`<span title="${esc(rec.workplace)}" class="w-1.5 h-1.5 rounded-full" style="background:${WORKPLACE_COLORS[rec.workplace] || '#4F46E5'}"></span>`);
+        const hasDayNotes = (data.dailyNotes && Array.isArray(data.dailyNotes[k]) && data.dailyNotes[k].length > 0);
+        if ((rec && rec.note && rec.note.trim()) || hasDayNotes) metaDots.push(`<span title="Has note" class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>`);
+        if (txDates.has(k) || ledDates.has(k)) metaDots.push(`<span title="Finance entry" class="w-1.5 h-1.5 rounded-full bg-emerald-500 ring-1 ring-white"></span>`);
+
+        html += `<button type="button" data-date="${k}" class="${classes.join(' ')}">
+          ${trHtml}
+          <span class="${numClass} relative z-10">${d}</span>
+          ${metaDots.length ? `<div class="flex items-center gap-0.5 mt-0.5 relative z-10">${metaDots.join('')}</div>` : ''}
+          ${otHtml}
+        </button>`;
+      }
+
+      const calGrid = document.getElementById('month-calendar-grid');
+      calGrid.innerHTML = html;
+      calGrid.querySelectorAll('[data-date]').forEach(btn => {
+        btn.addEventListener('click', () => handleDateTap(btn.dataset.date));
+      });
+    }
+
+    function handleDateTap(k) {
+      const tool = ui.activeTool;
+      if (!tool) {
+        openDayEditorModal(k);
+        return;
+      }
+      if (['vacation', 'sick', 'emergency', 'holiday'].includes(tool)) {
+        const cur = getEntry(k);
+        if (cur.status === tool && cur.duration === ui.duration) {
+          setEntry(k, { status: null, duration: 'full' });
+          showToast(`Cleared ${k}`);
+        } else {
+          setEntry(k, { status: tool, duration: ui.duration });
+          showToast(`${tool.charAt(0).toUpperCase() + tool.slice(1)} (${ui.duration}) set on ${k}`);
+        }
+        renderMonthScreen();
+        return;
+      }
+      if (tool === 'overtime') {
+        openQuickNumberModal(k, 'overtime');
+        return;
+      }
+      if (tool === 'tardy') {
+        openQuickNumberModal(k, 'tardy');
+        return;
+      }
+      if (tool === 'spend') {
+        openDaySpendPage(k);
+        return;
+      }
+      if (tool === 'notes') {
+        openDayNotesPage(k);
+      }
+    }
+
+    /* =====================================================================
+       SCREEN 3: FINANCE & LENDING LEDGER
+       ===================================================================== */
+    function renderFinanceScreen() {
+      const range = ui.financeScope === 'all'
+        ? { start: '1900-01-01', end: '2999-12-31', label: 'All Time' }
+        : getRangeDates(ui.financeScope, ui.year, ui.month);
+
+      document.getElementById('finance-period-label').textContent = `Showing ${range.label}`;
+      document.getElementById('btn-fin-scope').textContent = ui.financeScope === 'month' ? 'Month' : (ui.financeScope === 'year' ? 'Year' : 'All');
+
+      const m = computeMetrics(range.start, range.end);
+      document.getElementById('fin-sum-income').textContent = fmtMoney(m.income);
+      document.getElementById('fin-sum-expense').textContent = fmtMoney(m.expense);
+      document.getElementById('fin-sum-lent').textContent = fmtMoney(m.lentPending);
+      document.getElementById('fin-sum-borrowed').textContent = fmtMoney(m.borrowedPending);
+
+      // Sub-tab style
+      document.querySelectorAll('.fin-tab-btn').forEach(btn => {
+        const active = btn.dataset.fintab === ui.financeTab;
+        btn.className = active
+          ? 'fin-tab-btn py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'fin-tab-btn py-1.5 rounded-lg text-xs font-bold text-slate-600 transition';
+      });
+
+      const txBox = document.getElementById('finance-tx-list');
+      const ledBox = document.getElementById('finance-ledger-list');
+      txBox.classList.toggle('hidden', ui.financeTab !== 'tx');
+      ledBox.classList.toggle('hidden', ui.financeTab !== 'ledger');
+
+      // Transactions
+      const txs = data.transactions
+        .filter(t => t.date >= range.start && t.date <= range.end)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      if (!txs.length) {
+        txBox.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500">No income or expense entries in this period. Tap <strong>+ Add</strong> to log one.</div>`;
+      } else {
+        txBox.innerHTML = txs.map(t => {
+          const isInc = t.type === 'income';
+          return `<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-sm">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${isInc ? 'bg-emerald-500' : 'bg-rose-500'} shrink-0"></span>
+                <span class="text-xs font-bold text-slate-900 truncate">${esc(t.category)}</span>
+                <span class="text-[10px] text-slate-400 font-semibold">${esc(t.date)}</span>
+              </div>
+              ${t.note ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">${esc(t.note)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-sm font-extrabold ${isInc ? 'text-emerald-700' : 'text-rose-600'}">${isInc ? '+' : '-'}${fmtMoney(t.amount)}</span>
+              <button type="button" data-del-tx="${t.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Delete transaction">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>`;
+        }).join('');
+        txBox.querySelectorAll('[data-del-tx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openConfirmModal('Delete Entry?', 'Remove this income/expense record permanently?', () => {
+              data.transactions = data.transactions.filter(x => x.id !== btn.dataset.delTx);
+              saveData();
+              renderAll();
+              showToast('Entry deleted');
+            });
+          });
+        });
+      }
+
+      // Lending / Borrowing Ledger
+      const leds = data.ledger
+        .filter(l => l.date >= range.start && l.date <= range.end)
+        .sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) : (a.status === 'pending' ? -1 : 1)));
+
+      if (!leds.length) {
+        ledBox.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500">No lending or borrowing records here. Tap <strong>+ Add</strong> to track money given or owed.</div>`;
+      } else {
+        ledBox.innerHTML = leds.map(l => {
+          const isLent = l.direction === 'lent';
+          const isPend = l.status === 'pending';
+          return `<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-sm ${!isPend ? 'opacity-70' : ''}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-extrabold text-slate-900 truncate">${esc(l.person)}</span>
+                <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${isLent ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-800'}">${isLent ? 'Lent' : 'Borrowed'}</span>
+                <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${isPend ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${isPend ? 'Pending' : 'Settled'}</span>
+              </div>
+              <p class="text-[11px] text-slate-500 mt-0.5 truncate">${esc(l.date)}${l.note ? ' · ' + esc(l.note) : ''}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-sm font-extrabold ${isLent ? 'text-blue-700' : 'text-amber-700'}">${fmtMoney(l.amount)}</span>
+              <button type="button" data-toggle-led="${l.id}" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700 transition" title="Toggle Paid/Pending">
+                <i data-lucide="${isPend ? 'check-circle-2' : 'rotate-ccw'}" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-del-led="${l.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Delete record">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>`;
+        }).join('');
+        ledBox.querySelectorAll('[data-toggle-led]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = data.ledger.find(x => x.id === btn.dataset.toggleLed);
+            if (item) {
+              item.status = item.status === 'pending' ? 'settled' : 'pending';
+              saveData();
+              renderAll();
+              showToast(`Marked as ${item.status}`);
+            }
+          });
+        });
+        ledBox.querySelectorAll('[data-del-led]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            openConfirmModal('Delete Ledger Record?', 'Remove this lending/borrowing record permanently?', () => {
+              data.ledger = data.ledger.filter(x => x.id !== btn.dataset.delLed);
+              saveData();
+              renderAll();
+              showToast('Ledger record deleted');
+            });
+          });
+        });
+      }
+      refreshIcons();
+    }
+
+    /* =====================================================================
+       SCREEN 4: ANALYTICS & GRAPHS (Chart.js, Single Source of Truth)
+       ===================================================================== */
+    function renderAnalyticsScreen() {
+      document.querySelectorAll('.an-mode-btn').forEach(btn => {
+        const active = btn.dataset.an === ui.analyticsMode;
+        btn.className = active
+          ? 'an-mode-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-sm transition'
+          : 'an-mode-btn flex-1 py-1.5 rounded-lg text-[11px] font-bold text-slate-500 transition';
+      });
+      document.getElementById('an-custom-range').classList.toggle('hidden', ui.analyticsMode !== 'custom');
+
+      const range = getRangeDates(ui.analyticsMode, ui.year, ui.month, ui.customStart, ui.customEnd);
+      document.getElementById('an-range-subtitle').textContent = `Showing analytics for ${range.label}`;
+
+      const m = computeMetrics(range.start, range.end);
+
+      // KPIs
+      document.getElementById('kpi-overtime').textContent = `${fmtNum(m.overtimeHours)}h`;
+      document.getElementById('kpi-overtime-sub').textContent = `${m.overtimeDays} logged ${m.overtimeDays === 1 ? 'day' : 'days'}`;
+      document.getElementById('kpi-tardy').textContent = `${Math.round(m.tardyMins)}m`;
+      document.getElementById('kpi-tardy-sub').textContent = `${m.tardyDays} late ${m.tardyDays === 1 ? 'day' : 'days'}`;
+      document.getElementById('kpi-leaves').textContent = `${fmtNum(m.totalLeaves)}d`;
+      document.getElementById('kpi-workdays-sub').textContent = `${fmtNum(m.workDays)} work days · ${m.attendanceRate}%`;
+      document.getElementById('kpi-netcash').textContent = fmtMoney(m.netCash);
+      document.getElementById('kpi-netcash-sub').textContent = m.netCash >= 0 ? 'Positive balance' : 'Over spent';
+
+      document.getElementById('an-fin-in').textContent = fmtMoney(m.income);
+      document.getElementById('an-fin-out').textContent = fmtMoney(m.expense);
+      document.getElementById('an-fin-lent').textContent = fmtMoney(m.lentPending);
+
+      if (typeof Chart === 'undefined') return;
+
+      // 1) Leaves & Attendance Bar Chart
+      if (leavesChart) leavesChart.destroy();
+      const leavesCtx = document.getElementById('chart-leaves').getContext('2d');
+      leavesChart = new Chart(leavesCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Vacation', 'Sick', 'Emergency', 'Holiday'],
+          datasets: [{
+            label: 'Days',
+            data: [m.vacation, m.sick, m.emergency, m.holiday],
+            backgroundColor: ['#2563EB', '#DC2626', '#D97706', '#FFF1F2'],
+            borderColor: ['#1D4ED8', '#B91C1C', '#B45309', '#DC2626'],
+            borderWidth: [1, 1, 1, 2.5],
+            borderRadius: 8,
+            maxBarThickness: 44
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${fmtNum(ctx.parsed.y)} day(s)` } }
+          },
+          scales: {
+            y: { beginAtZero: true, suggestedMax: 3, ticks: { precision: 1, font: { size: 10 } }, grid: { color: '#F1F5F9' } },
+            x: { ticks: { font: { size: 11, weight: 'bold' }, color: '#334155' }, grid: { display: false } }
+          }
+        }
+      });
+
+      // 2) Workplace (PRO) Donut Chart
+      const wpValues = WORKPLACES.map(w => m.workplaces[w]);
+      const wpTotal = wpValues.reduce((a, b) => a + b, 0);
+      document.getElementById('workplace-total-badge').textContent = `${wpTotal} ${wpTotal === 1 ? 'log' : 'logs'}`;
+      const wpEmpty = document.getElementById('workplace-empty');
+      const wpBox = document.getElementById('workplace-chart-box');
+
+      if (workplaceChart) workplaceChart.destroy();
+      if (wpTotal === 0) {
+        wpEmpty.classList.remove('hidden');
+        wpBox.classList.add('hidden');
+      } else {
+        wpEmpty.classList.add('hidden');
+        wpBox.classList.remove('hidden');
+        const wpCtx = document.getElementById('chart-workplace').getContext('2d');
+        workplaceChart = new Chart(wpCtx, {
+          type: 'doughnut',
+          data: {
+            labels: WORKPLACES,
+            datasets: [{
+              data: wpValues,
+              backgroundColor: WORKPLACES.map(w => WORKPLACE_COLORS[w]),
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { boxWidth: 11, padding: 10, font: { size: 11, weight: '600' }, color: '#334155' }
+              }
+            }
+          }
+        });
+      }
+
+      // 3) Income & Spend Chart (Yearly shows 12-month bars; Monthly/Custom shows Income vs Expense summary)
+      if (financeChart) financeChart.destroy();
+      const finCtx = document.getElementById('chart-finance').getContext('2d');
+      const isYearly = ui.analyticsMode === 'year';
+      document.getElementById('income-chart-badge').textContent = isYearly ? `${ui.year} Trend` : range.label;
+
+      if (isYearly) {
+        financeChart = new Chart(finCtx, {
+          type: 'bar',
+          data: {
+            labels: MONTHS,
+            datasets: [
+              { label: 'Income', data: m.monthlyIncome, backgroundColor: '#10B981', borderRadius: 4 },
+              { label: 'Spend', data: m.monthlyExpense, backgroundColor: '#F43F5E', borderRadius: 4 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10.5, weight: '600' } } } },
+            scales: {
+              y: { beginAtZero: true, ticks: { font: { size: 9.5 } }, grid: { color: '#F1F5F9' } },
+              x: { ticks: { font: { size: 9.5, weight: '600' } }, grid: { display: false } }
+            }
+          }
+        });
+      } else {
+        const expCats = Object.keys(m.expenseByCat);
+        const labels = ['Income', 'Total Spend', ...expCats.slice(0, 4)];
+        const vals = [m.income, m.expense, ...expCats.slice(0, 4).map(c => m.expenseByCat[c])];
+        const bg = ['#10B981', '#DC2626', ...expCats.slice(0, 4).map(() => '#FCA5A5')];
+        financeChart = new Chart(finCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: data.settings.currency, data: vals, backgroundColor: bg, borderRadius: 7, maxBarThickness: 38 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => ` ${fmtMoney(ctx.parsed.y)}` } }
+            },
+            scales: {
+              y: { beginAtZero: true, ticks: { font: { size: 9.5 } }, grid: { color: '#F1F5F9' } },
+              x: { ticks: { font: { size: 10, weight: '600' }, color: '#334155' }, grid: { display: false } }
+            }
+          }
+        });
+      }
+    }
+
+    /* =====================================================================
+       MODALS (No alert/confirm/prompt anywhere!)
+       ===================================================================== */
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `<div class="modal-backdrop" id="active-backdrop">
+        <div class="modal-sheet">${html}</div>
+      </div>`;
+      root.classList.remove('hidden');
+      document.getElementById('active-backdrop').addEventListener('click', (e) => {
+        if (e.target.id === 'active-backdrop') closeModal();
+      });
+      refreshIcons();
+    }
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      openModal(`<div class="p-5">
+        <h3 class="text-base font-extrabold text-slate-900">${esc(title)}</h3>
+        <p class="text-xs text-slate-600 mt-1.5">${esc(message)}</p>
+        <div class="grid grid-cols-2 gap-2 mt-4">
+          <button type="button" id="cf-cancel" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Cancel</button>
+          <button type="button" id="cf-ok" class="py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Confirm</button>
+        </div>
+      </div>`);
+      document.getElementById('cf-cancel').onclick = closeModal;
+      document.getElementById('cf-ok').onclick = () => { closeModal(); onConfirm(); };
+    }
+
+    function openQuickNumberModal(k, kind) {
+      const cur = getEntry(k);
+      const isOt = kind === 'overtime';
+      const val = isOt ? (cur.overtime || '') : (cur.tardy || '');
+      openModal(`<div class="p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">${isOt ? 'Log Overtime' : 'Log Tardy'} · ${esc(k)}</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <label class="block text-xs font-bold text-slate-600 mb-1">${isOt ? 'Hours (e.g., 2.5 or 5)' : 'Minutes Late (e.g., 10 or 30)'}</label>
+        <input id="qn-val" type="number" step="${isOt ? '0.5' : '1'}" min="0" value="${esc(val)}" placeholder="${isOt ? 'e.g. 5' : 'e.g. 10'}" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-slate-900" />
+        <div class="flex gap-1.5 mt-2.5">
+          ${(isOt ? [1, 2, 4, 5, 8] : [5, 10, 15, 30, 45]).map(p => `<button type="button" data-preset="${p}" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">${p}${isOt ? 'h' : 'm'}</button>`).join('')}
+        </div>
+        <div class="grid grid-cols-2 gap-2 mt-4">
+          <button type="button" id="qn-clear" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear</button>
+          <button type="button" id="qn-save" class="py-2.5 rounded-xl ${isOt ? 'bg-green-600' : 'bg-slate-700'} text-white text-xs font-bold">Save</button>
+        </div>
+      </div>`);
+      document.getElementById('m-close').onclick = closeModal;
+      document.querySelectorAll('[data-preset]').forEach(b => {
+        b.onclick = () => { document.getElementById('qn-val').value = b.dataset.preset; };
+      });
+      document.getElementById('qn-clear').onclick = () => {
+        setEntry(k, isOt ? { overtime: 0 } : { tardy: 0 });
+        closeModal(); renderAll(); showToast(`Cleared ${kind}`);
+      };
+      document.getElementById('qn-save').onclick = () => {
+        const n = Math.max(0, Number(document.getElementById('qn-val').value) || 0);
+        setEntry(k, isOt ? { overtime: n } : { tardy: n });
+        closeModal(); renderAll(); showToast(`${isOt ? 'Overtime' : 'Tardy'} saved`);
+      };
+    }
+
+    function openWorkplaceModal(k) {
+      const cur = getEntry(k);
+      openModal(`<div class="p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">PRO Workplace · ${esc(k)}</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          ${WORKPLACES.map(w => `<button type="button" data-wp="${w}" class="py-3 px-3 rounded-xl border-2 text-xs font-extrabold flex items-center justify-center gap-2 transition ${cur.workplace === w ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 text-slate-800'}">
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${WORKPLACE_COLORS[w]}"></span>${w}
+          </button>`).join('')}
+          <button type="button" data-wp="" class="py-3 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-500">Clear Tag</button>
+        </div>
+      </div>`);
+      document.getElementById('m-close').onclick = closeModal;
+      document.querySelectorAll('[data-wp]').forEach(b => {
+        b.onclick = () => {
+          setEntry(k, { workplace: b.dataset.wp || null });
+          closeModal(); renderAll(); showToast(b.dataset.wp ? `Workplace: ${b.dataset.wp}` : 'Workplace cleared');
+        };
+      });
+    }
+
+    function openNotesModal(k) {
+      const cur = getEntry(k);
+      openModal(`<div class="p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">PRO Notes · ${esc(k)}</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <textarea id="note-text" rows="4" placeholder="Write daily work summary, tasks, or reminders..." class="w-full border border-slate-300 rounded-xl p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-600">${esc(cur.note || '')}</textarea>
+        <div class="grid grid-cols-2 gap-2 mt-3">
+          <button type="button" id="note-money" class="py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">+ Log Money</button>
+          <button type="button" id="note-save" class="py-2.5 rounded-xl bg-teal-600 text-white text-xs font-bold">Save Note</button>
+        </div>
+      </div>`);
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('note-money').onclick = () => { closeModal(); openAddMoneyModal(k); };
+      document.getElementById('note-save').onclick = () => {
+        setEntry(k, { note: document.getElementById('note-text').value.trim() });
+        closeModal(); renderAll(); showToast('Note saved');
+      };
+    }
+
+    function openDayEditorModal(k) {
+      const cur = getEntry(k);
+      const dayTxs = data.transactions.filter(t => t.date === k);
+      const dayLeds = data.ledger.filter(l => l.date === k);
+      openModal(`<div class="p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">Day Details</h3>
+            <p class="text-[11px] font-semibold text-slate-500">${esc(k)}</p>
+          </div>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-bold text-slate-600">Status</span>
+              <div class="flex bg-slate-100 rounded-lg p-0.5 text-[10px] font-bold">
+                <button type="button" data-edur="full" class="edur-btn px-2 py-0.5 rounded ${cur.duration !== 'half' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}">Full-day</button>
+                <button type="button" data-edur="half" class="edur-btn px-2 py-0.5 rounded ${cur.duration === 'half' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}">Half-day</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-5 gap-1">
+              <button type="button" data-est="" class="est-btn py-2 rounded-lg text-[10px] font-bold border ${!cur.status ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200'}">None</button>
+              <button type="button" data-est="vacation" class="est-btn py-2 rounded-lg text-[10px] font-bold border ${cur.status === 'vacation' ? 'bg-blue-600 text-white border-blue-700' : 'bg-blue-50 text-blue-700 border-blue-200'}">Vacation</button>
+              <button type="button" data-est="sick" class="est-btn py-2 rounded-lg text-[10px] font-bold border ${cur.status === 'sick' ? 'bg-red-600 text-white border-red-700' : 'bg-red-50 text-red-700 border-red-200'}">Sick</button>
+              <button type="button" data-est="emergency" class="est-btn py-2 rounded-lg text-[10px] font-bold border ${cur.status === 'emergency' ? 'bg-amber-600 text-white border-amber-700' : 'bg-amber-50 text-amber-800 border-amber-200'}">Emerg.</button>
+              <button type="button" data-est="holiday" class="est-btn py-2 rounded-lg text-[10px] font-bold border-2 ${cur.status === 'holiday' ? 'bg-rose-100 text-red-700 border-red-600' : 'bg-white text-red-600 border-red-400'}">Holiday</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10.5px] font-bold text-green-700 mb-1">Overtime (hrs)</label>
+              <input id="ed-ot" type="number" step="0.5" min="0" value="${cur.overtime || 0}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Tardy (mins)</label>
+              <input id="ed-tr" type="number" step="1" min="0" value="${cur.tardy || 0}" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[10.5px] font-bold text-indigo-700 mb-1">PRO Workplace</label>
+            <select id="ed-wp" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold bg-white">
+              <option value="">— None —</option>
+              ${WORKPLACES.map(w => `<option value="${w}" ${cur.workplace === w ? 'selected' : ''}>${w}</option>`).join('')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[10.5px] font-bold text-teal-700 mb-1">PRO Daily Note</label>
+            <textarea id="ed-note" rows="2" placeholder="Tasks completed, reminders..." class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-medium">${esc(cur.note || '')}</textarea>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10.5px] font-bold text-slate-700">Money on this day (${dayTxs.length + dayLeds.length})</span>
+              <button type="button" id="ed-add-money" class="text-[10.5px] font-bold text-emerald-700">+ Add</button>
+            </div>
+            ${dayTxs.map(t => `<div class="flex justify-between text-[11px] py-0.5"><span class="text-slate-600">${esc(t.category)}${t.note ? ' · ' + esc(t.note) : ''}</span><span class="font-bold ${t.type === 'income' ? 'text-emerald-700' : 'text-rose-600'}">${t.type === 'income' ? '+' : '-'}${fmtMoney(t.amount)}</span></div>`).join('')}
+            ${dayLeds.map(l => `<div class="flex justify-between text-[11px] py-0.5"><span class="text-slate-600">${l.direction === 'lent' ? 'Lent' : 'Borrowed'} · ${esc(l.person)}</span><span class="font-bold text-blue-700">${fmtMoney(l.amount)}</span></div>`).join('')}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button type="button" id="ed-clear" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear Day</button>
+            <button type="button" id="ed-save" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Save Changes</button>
+          </div>
+        </div>
+      </div>`);
+
+      let selStatus = cur.status;
+      let selDur = cur.duration || 'full';
+
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('ed-add-money').onclick = () => { closeModal(); openAddMoneyModal(k); };
+      document.querySelectorAll('.edur-btn').forEach(b => {
+        b.onclick = () => {
+          selDur = b.dataset.edur;
+          document.querySelectorAll('.edur-btn').forEach(x => {
+            x.className = x.dataset.edur === selDur
+              ? 'edur-btn px-2 py-0.5 rounded bg-white shadow-sm text-slate-900'
+              : 'edur-btn px-2 py-0.5 rounded text-slate-500';
+          });
+        };
+      });
+      document.querySelectorAll('.est-btn').forEach(b => {
+        b.onclick = () => {
+          selStatus = b.dataset.est || null;
+          document.querySelectorAll('.est-btn').forEach(x => {
+            const kst = x.dataset.est || null;
+            const act = kst === selStatus;
+            if (!kst) x.className = `est-btn py-2 rounded-lg text-[10px] font-bold border ${act ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-200'}`;
+            else if (kst === 'vacation') x.className = `est-btn py-2 rounded-lg text-[10px] font-bold border ${act ? 'bg-blue-600 text-white border-blue-700' : 'bg-blue-50 text-blue-700 border-blue-200'}`;
+            else if (kst === 'sick') x.className = `est-btn py-2 rounded-lg text-[10px] font-bold border ${act ? 'bg-red-600 text-white border-red-700' : 'bg-red-50 text-red-700 border-red-200'}`;
+            else if (kst === 'emergency') x.className = `est-btn py-2 rounded-lg text-[10px] font-bold border ${act ? 'bg-amber-600 text-white border-amber-700' : 'bg-amber-50 text-amber-800 border-amber-200'}`;
+            else if (kst === 'holiday') x.className = `est-btn py-2 rounded-lg text-[10px] font-bold border-2 ${act ? 'bg-rose-100 text-red-700 border-red-600' : 'bg-white text-red-600 border-red-400'}`;
+          });
+        };
+      });
+      document.getElementById('ed-clear').onclick = () => {
+        delete data.attendance[k];
+        saveData(); closeModal(); renderAll(); showToast('Day cleared');
+      };
+      document.getElementById('ed-save').onclick = () => {
+        setEntry(k, {
+          status: selStatus,
+          duration: selDur,
+          overtime: Math.max(0, Number(document.getElementById('ed-ot').value) || 0),
+          tardy: Math.max(0, Number(document.getElementById('ed-tr').value) || 0),
+          workplace: document.getElementById('ed-wp').value || null,
+          note: document.getElementById('ed-note').value.trim()
+        });
+        closeModal(); renderAll(); showToast('Day updated');
+      };
+    }
+
+    function openAddMoneyModal(defaultDate) {
+      const dStr = defaultDate || dateKey(ui.year, ui.month, 1);
+      openModal(`<div class="p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">Add Money Record</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl mb-3">
+          <button type="button" data-mkind="income" class="mkind-btn py-1.5 rounded-lg text-[10.5px] font-bold bg-emerald-600 text-white">Income</button>
+          <button type="button" data-mkind="expense" class="mkind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600">Expense</button>
+          <button type="button" data-mkind="lent" class="mkind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600">Lent</button>
+          <button type="button" data-mkind="borrowed" class="mkind-btn py-1.5 rounded-lg text-[10.5px] font-bold text-slate-600">Borrowed</button>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Amount (${esc(data.settings.currency)})</label>
+              <input id="mm-amt" type="number" min="1" step="any" placeholder="0" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Date</label>
+              <input id="mm-date" type="date" value="${esc(dStr)}" class="w-full border border-slate-300 rounded-lg px-2 py-2 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div id="mm-cat-wrap">
+            <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Category</label>
+            <select id="mm-cat" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold bg-white">
+              ${TX_CATEGORIES.income.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+          </div>
+
+          <div id="mm-person-wrap" class="hidden">
+            <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Person Name</label>
+            <input id="mm-person" type="text" placeholder="e.g. Rahul Verma" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold" />
+          </div>
+
+          <div>
+            <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Note (optional)</label>
+            <input id="mm-note" type="text" placeholder="Short description..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium" />
+          </div>
+
+          <button type="button" id="mm-save" class="w-full py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold mt-1">Save Record</button>
+        </div>
+      </div>`);
+
+      let kind = 'income';
+      document.getElementById('m-close').onclick = closeModal;
+      document.querySelectorAll('.mkind-btn').forEach(b => {
+        b.onclick = () => {
+          kind = b.dataset.mkind;
+          document.querySelectorAll('.mkind-btn').forEach(x => {
+            const act = x.dataset.mkind === kind;
+            let cls = 'mkind-btn py-1.5 rounded-lg text-[10.5px] font-bold ';
+            if (!act) cls += 'text-slate-600';
+            else if (kind === 'income') cls += 'bg-emerald-600 text-white';
+            else if (kind === 'expense') cls += 'bg-rose-600 text-white';
+            else if (kind === 'lent') cls += 'bg-blue-600 text-white';
+            else cls += 'bg-amber-600 text-white';
+            x.className = cls;
+          });
+          const isLed = kind === 'lent' || kind === 'borrowed';
+          document.getElementById('mm-cat-wrap').classList.toggle('hidden', isLed);
+          document.getElementById('mm-person-wrap').classList.toggle('hidden', !isLed);
+          if (!isLed) {
+            document.getElementById('mm-cat').innerHTML = TX_CATEGORIES[kind].map(c => `<option value="${c}">${c}</option>`).join('');
+          }
+        };
+      });
+
+      document.getElementById('mm-save').onclick = () => {
+        const amt = Number(document.getElementById('mm-amt').value) || 0;
+        const dt = document.getElementById('mm-date').value || dStr;
+        const note = document.getElementById('mm-note').value.trim();
+        if (amt <= 0) { showToast('Enter a valid amount'); return; }
+        if (kind === 'income' || kind === 'expense') {
+          data.transactions.push({ id: genId('t'), type: kind, amount: amt, date: dt, category: document.getElementById('mm-cat').value, note });
+          ui.financeTab = 'tx';
+        } else {
+          const person = document.getElementById('mm-person').value.trim();
+          if (!person) { showToast('Enter a person name'); return; }
+          data.ledger.push({ id: genId('l'), direction: kind, person, amount: amt, date: dt, note, status: 'pending' });
+          ui.financeTab = 'ledger';
+        }
+        saveData(); closeModal(); renderAll(); showToast('Money record saved');
+      };
+    }
+
+    function openReportModal() {
+      let rMode = 'month';
+      let rStart = `${ui.year}-${pad2(ui.month + 1)}-01`;
+      let rEnd = `${ui.year}-${pad2(ui.month + 1)}-${pad2(daysInMonth(ui.year, ui.month))}`;
+
+      function buildBody() {
+        const range = getRangeDates(rMode, ui.year, ui.month, rStart, rEnd);
+        const m = computeMetrics(range.start, range.end);
+        return `
+          <div class="text-[11px] font-bold text-slate-500 mb-2">Period: <span class="text-slate-900">${esc(range.label)}</span></div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs mb-3">
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-blue-800">Vacation</span><span class="font-extrabold text-blue-900">${fmtNum(m.vacation)}d</span></div>
+            <div class="bg-red-50 border border-red-200 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-red-800">Sick</span><span class="font-extrabold text-red-900">${fmtNum(m.sick)}d</span></div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-amber-800">Emergency</span><span class="font-extrabold text-amber-900">${fmtNum(m.emergency)}d</span></div>
+            <div class="bg-rose-50 border border-red-400 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-red-800">Holiday</span><span class="font-extrabold text-red-900">${fmtNum(m.holiday)}d</span></div>
+            <div class="bg-green-50 border border-green-200 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-green-800">Overtime</span><span class="font-extrabold text-green-900">${fmtNum(m.overtimeHours)}h</span></div>
+            <div class="bg-slate-100 border border-slate-300 rounded-xl p-2.5 flex justify-between"><span class="font-semibold text-slate-700">Tardy</span><span class="font-extrabold text-slate-900">${Math.round(m.tardyMins)}m</span></div>
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl p-3 mb-3 flex items-center justify-between">
+            <div>
+              <div class="text-[10px] text-slate-300 font-semibold uppercase">Attendance Summary</div>
+              <div class="text-base font-extrabold">${fmtNum(m.workDays)} Work Days</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xl font-extrabold text-emerald-400">${m.attendanceRate}%</div>
+              <div class="text-[10px] text-slate-300">${fmtNum(m.totalLeaves)} leave days</div>
+            </div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs mb-3">
+            <div class="text-[10px] font-bold uppercase text-slate-500">Finance Summary</div>
+            <div class="flex justify-between"><span>Income Received</span><span class="font-bold text-emerald-700">${fmtMoney(m.income)}</span></div>
+            <div class="flex justify-between"><span>Expenses Spent</span><span class="font-bold text-rose-600">${fmtMoney(m.expense)}</span></div>
+            <div class="flex justify-between border-t border-slate-200 pt-1"><span>Net Cash Flow</span><span class="font-extrabold text-slate-900">${fmtMoney(m.netCash)}</span></div>
+            <div class="flex justify-between"><span>Lent (Pending)</span><span class="font-bold text-blue-700">${fmtMoney(m.lentPending)}</span></div>
+            <div class="flex justify-between"><span>Borrowed (Pending)</span><span class="font-bold text-amber-700">${fmtMoney(m.borrowedPending)}</span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="rep-copy" class="py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">Copy Summary</button>
+            <button type="button" id="rep-csv" class="py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Export CSV</button>
+          </div>
+        `;
+      }
+
+      openModal(`<div class="p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">Attendance &amp; Finance Report</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mb-2.5">
+          <button type="button" data-rm="month" class="rm-btn py-1.5 rounded-lg text-[11px] font-bold bg-white shadow-sm text-slate-900">This Month</button>
+          <button type="button" data-rm="year" class="rm-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-600">Full Year</button>
+          <button type="button" data-rm="custom" class="rm-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-600">Custom</button>
+        </div>
+        <div id="rep-custom-inputs" class="hidden grid grid-cols-2 gap-2 mb-3">
+          <input id="rep-s" type="date" value="${rStart}" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+          <input id="rep-e" type="date" value="${rEnd}" class="border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-semibold" />
+        </div>
+        <div id="rep-body">${buildBody()}</div>
+      </div>`);
+
+      function wireBodyActions() {
+        const range = getRangeDates(rMode, ui.year, ui.month, rStart, rEnd);
+        const m = computeMetrics(range.start, range.end);
+        document.getElementById('rep-copy').onclick = () => {
+          const txt = `${APP_CONFIG.APP_NAME} Report (${range.label})\nVacation: ${fmtNum(m.vacation)}d | Sick: ${fmtNum(m.sick)}d | Emergency: ${fmtNum(m.emergency)}d | Holiday: ${fmtNum(m.holiday)}d\nOvertime: ${fmtNum(m.overtimeHours)}h | Tardy: ${Math.round(m.tardyMins)}m\nWork Days: ${fmtNum(m.workDays)} (${m.attendanceRate}%)\nIncome: ${fmtMoney(m.income)} | Spend: ${fmtMoney(m.expense)} | Net: ${fmtMoney(m.netCash)}\nLent Pending: ${fmtMoney(m.lentPending)} | Borrowed Pending: ${fmtMoney(m.borrowedPending)}`;
+          safeCopyText(txt);
+          showToast('Report summary copied');
+        };
+        document.getElementById('rep-csv').onclick = () => {
+          const rows = [['Date','Status','Duration','Overtime_hrs','Tardy_min','Workplace','Note']];
+          Object.keys(data.attendance).sort().filter(k => k >= range.start && k <= range.end).forEach(k => {
+            const r = data.attendance[k];
+            rows.push([k, r.status || '', r.duration || '', r.overtime || 0, r.tardy || 0, r.workplace || '', `"${String(r.note || '').replace(/"/g, '""')}"`]);
+          });
+          const csv = rows.map(r => r.join(',')).join('\n');
+          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `attendance_report_${range.start}_to_${range.end}.csv`;
+          a.click();
+          showToast('CSV exported');
+        };
+      }
+
+      document.getElementById('m-close').onclick = closeModal;
+      document.querySelectorAll('.rm-btn').forEach(b => {
+        b.onclick = () => {
+          rMode = b.dataset.rm;
+          document.querySelectorAll('.rm-btn').forEach(x => {
+            x.className = x.dataset.rm === rMode
+              ? 'rm-btn py-1.5 rounded-lg text-[11px] font-bold bg-white shadow-sm text-slate-900'
+              : 'rm-btn py-1.5 rounded-lg text-[11px] font-bold text-slate-600';
+          });
+          document.getElementById('rep-custom-inputs').classList.toggle('hidden', rMode !== 'custom');
+          document.getElementById('rep-body').innerHTML = buildBody();
+          wireBodyActions();
+        };
+      });
+      ['rep-s', 'rep-e'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          rStart = document.getElementById('rep-s').value;
+          rEnd = document.getElementById('rep-e').value;
+          document.getElementById('rep-body').innerHTML = buildBody();
+          wireBodyActions();
+        });
+      });
+      wireBodyActions();
+    }
+
+    function openAuthBackupModal() {
+      const signedIn = !!data.settings.userEmail;
+      openModal(`<div class="p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/></svg>
+            <h3 class="text-base font-extrabold text-slate-900">Account &amp; Backup</h3>
+          </div>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-700">${signedIn ? 'Linked Gmail' : 'Link Gmail Profile'}</span>
+            <span class="text-[9.5px] font-bold px-2 py-0.5 rounded-full ${signedIn ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${signedIn ? 'Saved Locally' : 'Local-First'}</span>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="auth-email" type="email" value="${esc(data.settings.userEmail)}" placeholder="you@gmail.com" class="flex-1 border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-white" />
+            <button type="button" id="auth-save-email" class="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">Save</button>
+          </div>
+          <p class="text-[10px] text-slate-500 mt-1.5">Cloud OAuth slot ready: <code>${esc(APP_CONFIG.GOOGLE_OAUTH_CLIENT_ID)}</code></p>
+        </div>
+
+        <div class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="bk-download" class="py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export JSON
+            </button>
+            <button type="button" id="bk-copy" class="py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Backup
+            </button>
+          </div>
+
+          <label class="w-full py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restore from JSON File
+            <input id="bk-file" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+
+          <div class="pt-1">
+            <label class="block text-[10.5px] font-bold text-slate-600 mb-1">Or paste backup JSON (e.g. from your Gmail draft)</label>
+            <textarea id="bk-paste" rows="3" placeholder='{"attendance":{...},"transactions":[...],"ledger":[...]}' class="w-full border border-slate-300 rounded-xl p-2 text-[10.5px] font-mono"></textarea>
+            <button type="button" id="bk-restore-paste" class="w-full mt-1.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Restore Pasted Backup</button>
+          </div>
+          ${data.settings.lastBackupAt ? `<p class="text-[10px] text-center text-slate-400">Last exported: ${esc(data.settings.lastBackupAt)}</p>` : ''}
+        </div>
+      </div>`);
+
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('auth-save-email').onclick = () => {
+        data.settings.userEmail = document.getElementById('auth-email').value.trim();
+        saveData(); renderChrome(); showToast(data.settings.userEmail ? 'Gmail profile saved' : 'Gmail unlinked');
+        closeModal();
+      };
+      document.getElementById('bk-download').onclick = () => {
+        data.settings.lastBackupAt = new Date().toLocaleString();
+        saveData();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `murari_attendance_backup_${dateKey(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate())}.json`;
+        a.click();
+        showToast('Backup JSON downloaded');
+      };
+      document.getElementById('bk-copy').onclick = () => {
+        data.settings.lastBackupAt = new Date().toLocaleString();
+        saveData();
+        safeCopyText(JSON.stringify(data));
+        showToast('Backup code copied — email it to yourself!');
+      };
+      function applyRestore(raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || (!parsed.attendance && !parsed.transactions)) {
+            showToast('Invalid backup format'); return;
+          }
+          openConfirmModal('Restore Backup?', 'This will replace your current local data with the backup.', () => {
+            data = {
+              settings: Object.assign(createSeedData().settings, parsed.settings || {}),
+              attendance: parsed.attendance || {},
+              transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+              ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
+              dailyNotes: (parsed.dailyNotes && typeof parsed.dailyNotes === 'object') ? parsed.dailyNotes : {}
+            };
+            saveData(); renderAll(); showToast('Backup restored successfully');
+          });
+        } catch (e) {
+          showToast('Could not read JSON backup');
+        }
+      }
+      document.getElementById('bk-file').addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => applyRestore(reader.result);
+        reader.readAsText(f);
+      });
+      document.getElementById('bk-restore-paste').onclick = () => {
+        applyRestore(document.getElementById('bk-paste').value.trim());
+      };
+    }
+
+    function openMoreModal() {
+      openModal(`<div class="p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">Options &amp; Preferences</h3>
+          <button type="button" id="m-close" class="p-1.5 rounded-lg bg-slate-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3">
+            <span class="text-xs font-bold text-slate-800">Currency Symbol</span>
+            <select id="opt-currency" class="border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold bg-white">
+              <option value="₹" ${data.settings.currency === '₹' ? 'selected' : ''}>INR (₹)</option>
+              <option value="$" ${data.settings.currency === '$' ? 'selected' : ''}>USD ($)</option>
+              <option value="€" ${data.settings.currency === '€' ? 'selected' : ''}>EUR (€)</option>
+              <option value="£" ${data.settings.currency === '£' ? 'selected' : ''}>GBP (£)</option>
+            </select>
+          </div>
+          <button type="button" id="opt-ad-toggle" class="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 flex items-center justify-between">
+            <span>Preview Optional Ad Slot</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] ${data.settings.adPreview ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${data.settings.adPreview ? 'ON' : 'OFF'}</span>
+          </button>
+          <button type="button" id="opt-seed" class="w-full py-2.5 px-3 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700 text-left">Reload Sample Demo Data</button>
+          <button type="button" id="opt-wipe" class="w-full py-2.5 px-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 text-left">Clear All Data (Start Blank)</button>
+        </div>
+      </div>`);
+      document.getElementById('m-close').onclick = closeModal;
+      document.getElementById('opt-currency').onchange = (e) => {
+        data.settings.currency = e.target.value;
+        saveData(); renderAll(); showToast(`Currency set to ${data.settings.currency}`);
+      };
+      document.getElementById('opt-ad-toggle').onclick = () => {
+        data.settings.adPreview = !data.settings.adPreview;
+        saveData(); renderChrome(); closeModal();
+        showToast(data.settings.adPreview ? 'Ad slot preview enabled' : 'Ad slot hidden');
+      };
+      document.getElementById('opt-seed').onclick = () => {
+        openConfirmModal('Reload Sample Data?', 'Replace current entries with fresh 2026 demo records?', () => {
+          data = createSeedData(); saveData(); renderAll(); showToast('Demo data loaded');
+        });
+      };
+      document.getElementById('opt-wipe').onclick = () => {
+        openConfirmModal('Clear All Data?', 'This will erase all attendance, notes, and money entries locally. Export a backup first if needed.', () => {
+          data.attendance = {}; data.transactions = []; data.ledger = [];
+          saveData(); renderAll(); showToast('All entries cleared');
+        });
+      };
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    }
+
+
+    /* =====================================================================
+       DEDICATED PAGES: DAY SPEND & DAY NOTES
+       ===================================================================== */
+    function formatPrettyDate(k) {
+      const [y, m, d] = k.split('-').map(Number);
+      if (!y || !m || !d) return k;
+      return `${d} ${MONTHS[m - 1]} ${y}`;
+    }
+
+    function shiftDateKey(k, delta) {
+      const [y, m, d] = k.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + delta);
+      return dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    }
+
+    function ensureDailyNotesArr(k) {
+      if (!data.dailyNotes || typeof data.dailyNotes !== 'object') data.dailyNotes = {};
+      if (!Array.isArray(data.dailyNotes[k])) data.dailyNotes[k] = [];
+      // Migrate legacy single attendance note once if not yet in dailyNotes
+      const rec = data.attendance[k];
+      if (rec && rec.note && rec.note.trim() && data.dailyNotes[k].length === 0) {
+        data.dailyNotes[k].push({
+          id: genId('n'),
+          title: 'Note',
+          text: rec.note.trim(),
+          updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        saveData();
+      }
+      return data.dailyNotes[k];
+    }
+
+    function syncLegacyNoteSummary(k) {
+      const arr = (data.dailyNotes && Array.isArray(data.dailyNotes[k])) ? data.dailyNotes[k] : [];
+      if (arr.length > 0) {
+        const latest = arr[0];
+        const summary = latest.title ? `${latest.title}: ${latest.text}` : latest.text;
+        setEntry(k, { note: summary.slice(0, 140) });
+      } else if (data.attendance[k]) {
+        setEntry(k, { note: '' });
+      }
+    }
+
+    function openDaySpendPage(k) {
+      ui.selectedDate = k;
+      ui.screen = 'day-spend';
+      renderAll();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function openDayNotesPage(k) {
+      ui.selectedDate = k;
+      ui.editingNoteId = null;
+      ui.screen = 'day-notes';
+      renderAll();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function renderDaySpendScreen() {
+      const k = ui.selectedDate || dateKey(ui.year, ui.month, 1);
+      document.getElementById('spend-page-date-label').textContent = formatPrettyDate(k);
+
+      // Update kind buttons & category/person field
+      document.querySelectorAll('.dskind-btn').forEach(btn => {
+        const act = btn.dataset.dskind === ui.spendKind;
+        let cls = 'dskind-btn py-1.5 rounded-lg text-[10.5px] font-bold transition ';
+        if (!act) cls += 'text-slate-600';
+        else if (ui.spendKind === 'expense') cls += 'bg-rose-600 text-white';
+        else if (ui.spendKind === 'income') cls += 'bg-emerald-600 text-white';
+        else if (ui.spendKind === 'lent') cls += 'bg-blue-600 text-white';
+        else cls += 'bg-amber-600 text-white';
+        btn.className = cls;
+      });
+      const isLed = ui.spendKind === 'lent' || ui.spendKind === 'borrowed';
+      document.getElementById('ds-cat-wrap').classList.toggle('hidden', isLed);
+      document.getElementById('ds-person-wrap').classList.toggle('hidden', !isLed);
+      if (!isLed) {
+        const catSel = document.getElementById('ds-category');
+        const prev = catSel.value;
+        const cats = TX_CATEGORIES[ui.spendKind];
+        catSel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+        if (cats.includes(prev)) catSel.value = prev;
+      }
+
+      // Compute exact day totals
+      const dayTxs = data.transactions.filter(t => t.date === k);
+      const dayLeds = data.ledger.filter(l => l.date === k);
+      let inc = 0, exp = 0, lent = 0, bor = 0;
+      dayTxs.forEach(t => { if (t.type === 'income') inc += Number(t.amount) || 0; else exp += Number(t.amount) || 0; });
+      dayLeds.forEach(l => { if (l.direction === 'lent') lent += Number(l.amount) || 0; else bor += Number(l.amount) || 0; });
+
+      document.getElementById('ds-kpi-income').textContent = fmtMoney(inc);
+      document.getElementById('ds-kpi-expense').textContent = fmtMoney(exp);
+      document.getElementById('ds-kpi-lent').textContent = fmtMoney(lent);
+      document.getElementById('ds-kpi-borrowed').textContent = fmtMoney(bor);
+      const net = inc - exp;
+      const netPill = document.getElementById('ds-net-pill');
+      netPill.textContent = `Net: ${fmtMoney(net)}`;
+      netPill.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${net >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`;
+
+      const totalCount = dayTxs.length + dayLeds.length;
+      document.getElementById('ds-count-badge').textContent = `${totalCount} ${totalCount === 1 ? 'entry' : 'entries'}`;
+
+      const listEl = document.getElementById('ds-list');
+      if (totalCount === 0) {
+        listEl.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500">No money or lending entries on ${esc(formatPrettyDate(k))}. Add one above!</div>`;
+        return;
+      }
+
+      const txHtml = dayTxs.map(t => {
+        const isInc = t.type === 'income';
+        return `<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-sm">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full ${isInc ? 'bg-emerald-500' : 'bg-rose-500'} shrink-0"></span>
+              <span class="text-xs font-extrabold text-slate-900 truncate">${esc(t.category)}</span>
+              <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${isInc ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">${isInc ? 'Income' : 'Expense'}</span>
+            </div>
+            ${t.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${esc(t.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="text-sm font-extrabold ${isInc ? 'text-emerald-700' : 'text-rose-600'}">${isInc ? '+' : '-'}${fmtMoney(t.amount)}</span>
+            <button type="button" data-ds-del-tx="${t.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Delete entry">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>`;
+      }).join('');
+
+      const ledHtml = dayLeds.map(l => {
+        const isLent = l.direction === 'lent';
+        const isPend = l.status === 'pending';
+        return `<div class="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 shadow-sm ${!isPend ? 'opacity-70' : ''}">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-extrabold text-slate-900 truncate">${esc(l.person)}</span>
+              <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${isLent ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-800'}">${isLent ? 'Lent' : 'Borrowed'}</span>
+              <span class="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full ${isPend ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}">${isPend ? 'Pending' : 'Settled'}</span>
+            </div>
+            ${l.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${esc(l.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <span class="text-sm font-extrabold ${isLent ? 'text-blue-700' : 'text-amber-700'}">${fmtMoney(l.amount)}</span>
+            <button type="button" data-ds-toggle-led="${l.id}" class="p-1.5 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-700 transition" title="Toggle Pending/Settled">
+              <i data-lucide="${isPend ? 'check-circle-2' : 'rotate-ccw'}" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-ds-del-led="${l.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" aria-label="Delete ledger entry">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>`;
+      }).join('');
+
+      listEl.innerHTML = txHtml + ledHtml;
+
+      listEl.querySelectorAll('[data-ds-del-tx]').forEach(btn => {
+        btn.onclick = () => openConfirmModal('Delete Entry?', 'Remove this entry permanently?', () => {
+          data.transactions = data.transactions.filter(x => x.id !== btn.dataset.dsDelTx);
+          saveData(); renderDaySpendScreen(); refreshIcons(); showToast('Entry deleted');
+        });
+      });
+      listEl.querySelectorAll('[data-ds-toggle-led]').forEach(btn => {
+        btn.onclick = () => {
+          const item = data.ledger.find(x => x.id === btn.dataset.dsToggleLed);
+          if (item) {
+            item.status = item.status === 'pending' ? 'settled' : 'pending';
+            saveData(); renderDaySpendScreen(); refreshIcons(); showToast(`Marked ${item.status}`);
+          }
+        };
+      });
+      listEl.querySelectorAll('[data-ds-del-led]').forEach(btn => {
+        btn.onclick = () => openConfirmModal('Delete Ledger Entry?', 'Remove this lending/borrowing record permanently?', () => {
+          data.ledger = data.ledger.filter(x => x.id !== btn.dataset.dsDelLed);
+          saveData(); renderDaySpendScreen(); refreshIcons(); showToast('Record deleted');
+        });
+      });
+    }
+
+    function renderDayNotesScreen() {
+      const k = ui.selectedDate || dateKey(ui.year, ui.month, 1);
+      document.getElementById('notes-page-date-label').textContent = formatPrettyDate(k);
+      const notes = ensureDailyNotesArr(k);
+
+      document.getElementById('dn-count-badge').textContent = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
+      const editing = !!ui.editingNoteId;
+      document.getElementById('dn-editing-pill').classList.toggle('hidden', !editing);
+      document.getElementById('dn-form-title').textContent = editing ? 'Edit Selected Note' : 'Write a Note for This Date';
+      document.getElementById('btn-dn-save').textContent = editing ? 'Update Note' : 'Save Note';
+
+      const listEl = document.getElementById('dn-list');
+      if (notes.length === 0) {
+        listEl.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-xs text-slate-500">No notes saved for ${esc(formatPrettyDate(k))} yet. Write one above and tap <strong>Save Note</strong>.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = notes.map(n => `<div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            ${n.title ? `<div class="text-xs font-extrabold text-slate-900 mb-0.5">${esc(n.title)}</div>` : ''}
+            <p class="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed break-words">${esc(n.text)}</p>
+            <div class="text-[10px] text-slate-400 font-medium mt-1.5">${esc(n.updatedAt || '')}</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-dn-edit="${n.id}" class="p-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-700 transition" title="Edit note">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" data-dn-del="${n.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition" title="Delete note">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      </div>`).join('');
+
+      listEl.querySelectorAll('[data-dn-edit]').forEach(btn => {
+        btn.onclick = () => {
+          const item = notes.find(x => x.id === btn.dataset.dnEdit);
+          if (!item) return;
+          ui.editingNoteId = item.id;
+          document.getElementById('dn-title').value = item.title || '';
+          document.getElementById('dn-text').value = item.text || '';
+          renderDayNotesScreen();
+          refreshIcons();
+          document.getElementById('dn-text').focus();
+        };
+      });
+      listEl.querySelectorAll('[data-dn-del]').forEach(btn => {
+        btn.onclick = () => openConfirmModal('Delete Note?', 'Remove this saved note permanently?', () => {
+          data.dailyNotes[k] = ensureDailyNotesArr(k).filter(x => x.id !== btn.dataset.dnDel);
+          if (ui.editingNoteId === btn.dataset.dnDel) {
+            ui.editingNoteId = null;
+            document.getElementById('dn-title').value = '';
+            document.getElementById('dn-text').value = '';
+          }
+          syncLegacyNoteSummary(k);
+          saveData(); renderDayNotesScreen(); refreshIcons(); showToast('Note deleted');
+        });
+      });
+    }
+
+    function renderAll() {
+      renderChrome();
+      if (ui.screen === 'year') renderYearScreen();
+      if (ui.screen === 'month') renderMonthScreen();
+      if (ui.screen === 'finance') renderFinanceScreen();
+      if (ui.screen === 'analytics') renderAnalyticsScreen();
+      if (ui.screen === 'day-spend') renderDaySpendScreen();
+      if (ui.screen === 'day-notes') renderDayNotesScreen();
+      refreshIcons();
+    }
+
+    /* =====================================================================
+       EVENT WIRING
+       ===================================================================== */
+    document.getElementById('btn-prev-year').addEventListener('click', () => { ui.year--; renderAll(); });
+    document.getElementById('btn-next-year').addEventListener('click', () => { ui.year++; renderAll(); });
+    document.getElementById('btn-open-report').addEventListener('click', openReportModal);
+    document.getElementById('btn-open-auth').addEventListener('click', openAuthBackupModal);
+    document.getElementById('btn-open-more').addEventListener('click', openMoreModal);
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ui.screen = btn.dataset.screen;
+        renderAll();
+      });
+    });
+
+    // Month nav
+    document.getElementById('btn-month-prev').addEventListener('click', () => {
+      if (ui.month === 0) { ui.month = 11; ui.year--; } else ui.month--;
+      renderAll();
+    });
+    document.getElementById('btn-month-next').addEventListener('click', () => {
+      if (ui.month === 11) { ui.month = 0; ui.year++; } else ui.month++;
+      renderAll();
+    });
+    document.getElementById('btn-month-today').addEventListener('click', () => {
+      ui.year = TODAY.getFullYear();
+      ui.month = TODAY.getMonth();
+      renderAll();
+    });
+
+    // Duration Full/Half
+    document.querySelectorAll('.dur-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ui.duration = btn.dataset.dur;
+        renderMonthScreen();
+      });
+    });
+
+    // 2x4 Action Grid tools
+    document.querySelectorAll('[data-tool]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.tool;
+        ui.activeTool = ui.activeTool === t ? null : t;
+        renderMonthScreen();
+      });
+    });
+
+    // Finance controls
+    document.getElementById('btn-fin-scope').addEventListener('click', () => {
+      ui.financeScope = ui.financeScope === 'month' ? 'year' : (ui.financeScope === 'year' ? 'all' : 'month');
+      renderFinanceScreen();
+    });
+    document.getElementById('btn-add-money').addEventListener('click', () => openAddMoneyModal());
+    document.querySelectorAll('.fin-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ui.financeTab = btn.dataset.fintab;
+        renderFinanceScreen();
+      });
+    });
+
+    // Analytics mode controls
+    document.querySelectorAll('.an-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ui.analyticsMode = btn.dataset.an;
+        renderAnalyticsScreen();
+      });
+    });
+    document.getElementById('an-start').value = ui.customStart;
+    document.getElementById('an-end').value = ui.customEnd;
+    document.getElementById('an-start').addEventListener('change', (e) => { ui.customStart = e.target.value; renderAnalyticsScreen(); });
+    document.getElementById('an-end').addEventListener('change', (e) => { ui.customEnd = e.target.value; renderAnalyticsScreen(); });
+
+    // Day Spend dedicated page events
+    document.getElementById('btn-spend-back').addEventListener('click', () => {
+      ui.screen = 'month'; renderAll();
+    });
+    document.getElementById('btn-spend-prev-day').addEventListener('click', () => {
+      ui.selectedDate = shiftDateKey(ui.selectedDate, -1); renderAll();
+    });
+    document.getElementById('btn-spend-next-day').addEventListener('click', () => {
+      ui.selectedDate = shiftDateKey(ui.selectedDate, 1); renderAll();
+    });
+    document.querySelectorAll('.dskind-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ui.spendKind = btn.dataset.dskind;
+        renderDaySpendScreen();
+      });
+    });
+    document.getElementById('btn-ds-save').addEventListener('click', () => {
+      const k = ui.selectedDate;
+      const amt = Number(document.getElementById('ds-amount').value) || 0;
+      const note = document.getElementById('ds-note').value.trim();
+      if (amt <= 0) { showToast('Enter a valid amount'); return; }
+      if (ui.spendKind === 'income' || ui.spendKind === 'expense') {
+        data.transactions.push({
+          id: genId('t'),
+          type: ui.spendKind,
+          amount: amt,
+          date: k,
+          category: document.getElementById('ds-category').value,
+          note
+        });
+      } else {
+        const person = document.getElementById('ds-person').value.trim();
+        if (!person) { showToast('Enter a person name'); return; }
+        data.ledger.push({
+          id: genId('l'),
+          direction: ui.spendKind,
+          person,
+          amount: amt,
+          date: k,
+          note,
+          status: 'pending'
+        });
+        document.getElementById('ds-person').value = '';
+      }
+      document.getElementById('ds-amount').value = '';
+      document.getElementById('ds-note').value = '';
+      saveData();
+      renderDaySpendScreen();
+      refreshIcons();
+      showToast('Saved for ' + formatPrettyDate(k));
+    });
+
+    // Day Notes dedicated page events
+    document.getElementById('btn-notes-back').addEventListener('click', () => {
+      ui.editingNoteId = null;
+      ui.screen = 'month'; renderAll();
+    });
+    document.getElementById('btn-notes-prev-day').addEventListener('click', () => {
+      ui.editingNoteId = null;
+      document.getElementById('dn-title').value = '';
+      document.getElementById('dn-text').value = '';
+      ui.selectedDate = shiftDateKey(ui.selectedDate, -1);
+      renderAll();
+    });
+    document.getElementById('btn-notes-next-day').addEventListener('click', () => {
+      ui.editingNoteId = null;
+      document.getElementById('dn-title').value = '';
+      document.getElementById('dn-text').value = '';
+      ui.selectedDate = shiftDateKey(ui.selectedDate, 1);
+      renderAll();
+    });
+    document.getElementById('btn-dn-clear').addEventListener('click', () => {
+      ui.editingNoteId = null;
+      document.getElementById('dn-title').value = '';
+      document.getElementById('dn-text').value = '';
+      renderDayNotesScreen();
+      refreshIcons();
+    });
+    document.getElementById('btn-dn-save').addEventListener('click', () => {
+      const k = ui.selectedDate;
+      const title = document.getElementById('dn-title').value.trim();
+      const text = document.getElementById('dn-text').value.trim();
+      if (!text) { showToast('Write something in the note first'); return; }
+      const arr = ensureDailyNotesArr(k);
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      if (ui.editingNoteId) {
+        const target = arr.find(x => x.id === ui.editingNoteId);
+        if (target) {
+          target.title = title;
+          target.text = text;
+          target.updatedAt = `Edited ${stamp}`;
+        }
+        ui.editingNoteId = null;
+        showToast('Note updated');
+      } else {
+        arr.unshift({ id: genId('n'), title, text, updatedAt: stamp });
+        showToast('Note saved');
+      }
+      document.getElementById('dn-title').value = '';
+      document.getElementById('dn-text').value = '';
+      syncLegacyNoteSummary(k);
+      saveData();
+      renderDayNotesScreen();
+      refreshIcons();
+    });
+
+    // Initial render
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+    });
+    renderAll();
+  </script>
+</body>
+</html>
